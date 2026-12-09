@@ -1,9 +1,1 @@
-{
-  "name": "HS Enterprise — ডিলার প্যানেল",
-  "short_name": "HS Dealer",
-  "start_url": "./index.html",
-  "display": "standalone",
-  "background_color": "#f0fdf4",
-  "theme_color": "#065f46",
-  "icons": []
-}
+{"name":"HS Enterprise ডিলার ও অ্যাডমিন","short_name":"HS Enterprise","start_url":"./index.html","display":"standalone","background_color":"#f4f6fb","theme_color":"#0b1120","icons":[]}
