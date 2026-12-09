@@ -1,0 +1,369 @@
+{
+  "settings": {
+    "businessName": "HS Enterprise",
+    "ownerName": "মালিক ও ডিলার",
+    "phone": "",
+    "address": "",
+    "ownerPin": "2800",
+    "syncDbUrl": "https://h-s-enterprise-469b0-default-rtdb.asia-southeast1.firebasedatabase.app/",
+    "srAppUrl": "",
+    "gdriveWebhookUrl": "",
+    "smsWebhookUrl": "",
+    "autoSendWebhook": false,
+    "lastCloudSync": "৯/১২/২০২৬, ২:১৮:২৮ PM",
+    "lastLocalBackup": "",
+    "smsTemplate": "প্রিয় {shop_name}, {business_name}-এ আপনার {paid_amount} টাকা জমা হয়েছে। আপনার বর্তমান বকেয়া {remaining_due} টাকা। আমাদের সঙ্গে থাকার জন্য ধন্যবাদ।"
+  },
+  "companies": [
+    "এমইপি গ্রুপ",
+    "ওয়ালটন লাইটিং",
+    "ওয়ালটন সুইচ-সকেট",
+    "অন্যান্য মালামাল"
+  ],
+  "products": [
+    {
+      "category": "ব্রেকার",
+      "company": "ওয়ালটন সুইচ-সকেট",
+      "costPrice": 290,
+      "id": "PRD-5460",
+      "minStock": 10,
+      "name": "32adp",
+      "price": 310,
+      "retailPrice": 350,
+      "sku": "32adp",
+      "stock": 29,
+      "unit": "পিস"
+    },
+    {
+      "category": "এলইডি লাইট",
+      "company": "ওয়ালটন লাইটিং",
+      "costPrice": 135,
+      "id": "PRD-5681",
+      "minStock": 10,
+      "name": "Led buld 12 wat",
+      "price": 145,
+      "retailPrice": 155,
+      "sku": "ps12",
+      "stock": 198,
+      "unit": "পিস"
+    },
+    {
+      "category": "কেবল / তার",
+      "company": "এমইপি গ্রুপ",
+      "costPrice": 3200,
+      "id": "PRD-4717",
+      "minStock": 10,
+      "name": "1.0 red",
+      "price": 3350,
+      "retailPrice": 3500,
+      "sku": "751",
+      "stock": 17,
+      "unit": "পিস"
+    }
+  ],
+  "srs": [
+    {
+      "baseSalary": 0,
+      "commissionPct": 0,
+      "id": "SR-0497",
+      "name": "Asadul",
+      "phone": "01678049350",
+      "pin": "9350",
+      "route": "",
+      "target": 200000
+    }
+  ],
+  "shops": [
+    {
+      "address": "Bheramara",
+      "due": 4150,
+      "id": "CUS-8056",
+      "name": "samim",
+      "phone": "01404100318",
+      "shopName": "Samim elc",
+      "srId": ""
+    },
+    {
+      "address": "",
+      "due": 3000,
+      "id": "CUS-8040",
+      "name": "Mithu",
+      "phone": "01724947922",
+      "shopName": "Sohag elc",
+      "srId": ""
+    },
+    {
+      "address": "bheramara",
+      "due": 329000,
+      "id": "CUS-1764",
+      "name": "mithu",
+      "phone": "01404100317",
+      "shopName": "sohag elc",
+      "srId": ""
+    }
+  ],
+  "orders": [
+    {
+      "date": "2026-12-09",
+      "due": 495,
+      "id": "অর্ডার-8230",
+      "items": [
+        {
+          "company": "ওয়ালটন লাইটিং",
+          "costPrice": 135,
+          "name": "Led buld 12 wat",
+          "price": 145,
+          "productId": "PRD-5681",
+          "qty": 1
+        },
+        {
+          "company": "এমইপি গ্রুপ",
+          "costPrice": 3200,
+          "name": "1.0 red",
+          "price": 3350,
+          "productId": "PRD-4717",
+          "qty": 1
+        }
+      ],
+      "paid": 3000,
+      "saleType": "shop",
+      "shopId": "CUS-8056",
+      "srId": "SR-0497",
+      "status": "অনুমোদিত",
+      "total": 3495
+    },
+    {
+      "date": "2026-12-08",
+      "due": 1805,
+      "id": "অর্ডার-9553",
+      "items": [
+        {
+          "company": "ওয়ালটন সুইচ-সকেট",
+          "costPrice": 290,
+          "name": "32adp",
+          "price": 310,
+          "productId": "PRD-5460",
+          "qty": 1
+        },
+        {
+          "company": "ওয়ালটন লাইটিং",
+          "costPrice": 135,
+          "name": "Led buld 12 wat",
+          "price": 145,
+          "productId": "PRD-5681",
+          "qty": 1
+        },
+        {
+          "company": "এমইপি গ্রুপ",
+          "costPrice": 3200,
+          "name": "1.0 red",
+          "price": 3350,
+          "productId": "PRD-4717",
+          "qty": 1
+        }
+      ],
+      "paid": 2000,
+      "saleType": "shop",
+      "shopId": "CUS-8056",
+      "srId": "SR-0497",
+      "status": "অনুমোদিত",
+      "total": 3805
+    },
+    {
+      "date": "2026-12-08",
+      "discount": 0,
+      "due": 1350,
+      "id": "মেমো-4252",
+      "items": [
+        {
+          "company": "এমইপি গ্রুপ",
+          "costPrice": 3200,
+          "name": "1.0 red",
+          "price": 3350,
+          "productId": "PRD-4717",
+          "qty": 1
+        }
+      ],
+      "paid": 2000,
+      "saleType": "shop",
+      "shopId": "CUS-8056",
+      "srId": "",
+      "status": "অনুমোদিত",
+      "total": 3350,
+      "transport": 0
+    },
+    {
+      "date": "2026-12-08",
+      "id": "মেমো-7833",
+      "items": [
+        {
+          "name": "p05",
+          "price": 25,
+          "qty": 1
+        }
+      ],
+      "paid": 25,
+      "retailCustomer": "খুচরা ক্রেতা",
+      "saleType": "retail",
+      "status": "সম্পন্ন",
+      "total": 25
+    }
+  ],
+  "collections": [
+    {
+      "amount": 500,
+      "date": "2026-12-09",
+      "id": "জমা-9596",
+      "method": "নগদ টাকা",
+      "shopId": "CUS-8056"
+    },
+    {
+      "amount": 3000,
+      "date": "2026-12-09",
+      "id": "পেন্ডিং-90198",
+      "method": "নগদ টাকা",
+      "shopId": "CUS-1764",
+      "srId": "SR-0497",
+      "srName": "Asadul",
+      "txType": "Credit"
+    },
+    {
+      "amount": 2000,
+      "date": "2026-12-08",
+      "id": "জমা-2523",
+      "method": "নগদ টাকা",
+      "shopId": "CUS-8056"
+    },
+    {
+      "amount": 2000,
+      "date": "2026-12-08",
+      "id": "পেন্ডিং-98918",
+      "method": "নগদ টাকা",
+      "shopId": "CUS-8056",
+      "srId": "SR-0497",
+      "srName": "Asadul",
+      "txType": "Credit"
+    },
+    {
+      "amount": 3000,
+      "date": "2026-12-08",
+      "id": "জমা-2161",
+      "method": "নগদ টাকা",
+      "shopId": "CUS-1764"
+    }
+  ],
+  "pendingCollections": [],
+  "purchases": [],
+  "expenses": [],
+  "returns": [],
+  "salaryLogs": [],
+  "smsLogs": [
+    {
+      "date": "2026-12-09",
+      "id": "SMS-29597",
+      "message": "প্রিয় Samim elc, HS Enterprise-এ আপনার 500 টাকা জমা হয়েছে। আপনার বর্তমান বকেয়া 3,655 টাকা। আমাদের সঙ্গে থাকার জন্য ধন্যবাদ।",
+      "phone": "01404100318",
+      "shopName": "Samim elc",
+      "status": "তৈরি (ম্যানুয়াল)"
+    },
+    {
+      "date": "2026-12-09",
+      "id": "SMS-20181",
+      "message": "প্রিয় sohag elc, HS Enterprise-এ আপনার 3,000 টাকা জমা হয়েছে। আপনার বর্তমান বকেয়া 3,29,000 টাকা। আমাদের সঙ্গে থাকার জন্য ধন্যবাদ।",
+      "phone": "01404100317",
+      "shopName": "sohag elc",
+      "status": "তৈরি (ম্যানুয়াল)"
+    },
+    {
+      "date": "2026-12-08",
+      "id": "SMS-42523",
+      "message": "প্রিয় Samim elc, HS Enterprise-এ আপনার 2,000 টাকা জমা হয়েছে। আপনার বর্তমান বকেয়া 4,155 টাকা। আমাদের সঙ্গে থাকার জন্য ধন্যবাদ।",
+      "phone": "01404100318",
+      "shopName": "Samim elc",
+      "status": "তৈরি (ম্যানুয়াল)"
+    },
+    {
+      "date": "2026-12-08",
+      "id": "SMS-35170",
+      "message": "প্রিয় Samim elc, HS Enterprise-এ আপনার 2,000 টাকা জমা হয়েছে। আপনার বর্তমান বকেয়া 6,155 টাকা। আমাদের সঙ্গে থাকার জন্য ধন্যবাদ।",
+      "phone": "01404100318",
+      "shopName": "Samim elc",
+      "status": "তৈরি (ম্যানুয়াল)"
+    },
+    {
+      "date": "2026-12-08",
+      "id": "SMS-12162",
+      "message": "প্রিয় sohag elc, HS Enterprise-এ আপনার 3,000 টাকা জমা হয়েছে। আপনার বর্তমান বকেয়া 3,32,000 টাকা। আমাদের সঙ্গে থাকার জন্য ধন্যবাদ।",
+      "phone": "01404100317",
+      "shopName": "sohag elc",
+      "status": "তৈরি (ম্যানুয়াল)"
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": 1796791512735,
+      "text": "অর্ডার অনুমোদন: অর্ডার-8230 (নগদ: 3000, বাকি: 495)",
+      "time": "৯/১২/২০২৬, ১০:৪৫:১২ AM"
+    },
+    {
+      "id": 1796791429597,
+      "text": "টাকা জমা: Samim elc (500)",
+      "time": "৯/১২/২০২৬, ১০:৪৩:৪৯ AM"
+    },
+    {
+      "id": 1796762042523,
+      "text": "টাকা জমা: Samim elc (2000)",
+      "time": "৯/১২/২০২৬, ২:৩৪:০২ AM"
+    },
+    {
+      "id": 1796762012162,
+      "text": "টাকা জমা: sohag elc (3000)",
+      "time": "৯/১২/২০২৬, ২:৩৩:৩২ AM"
+    },
+    {
+      "id": 1796761976846,
+      "text": "অর্ডার অনুমোদন: অর্ডার-9553 (নগদ: 2000, বাকি: 1805)",
+      "time": "৯/১২/২০২৬, ২:৩২:৫৬ AM"
+    },
+    {
+      "id": 1796760665460,
+      "text": "পণ্য সংরক্ষণ: 32adp",
+      "time": "৯/১২/২০২৬, ২:১১:০৫ AM"
+    },
+    {
+      "id": 1796760605681,
+      "text": "পণ্য সংরক্ষণ: Led buld 12 wat",
+      "time": "৯/১২/২০২৬, ২:১০:০৫ AM"
+    },
+    {
+      "id": 1796760484252,
+      "text": "বিক্রয় মেমো: মেমো-4252 (নগদ: 2000, বাকি: 1350)",
+      "time": "৯/১২/২০২৬, ২:০৮:০৪ AM"
+    },
+    {
+      "id": 1796760444717,
+      "text": "পণ্য সংরক্ষণ: 1.0 red",
+      "time": "৯/১২/২০২৬, ২:০৭:২৪ AM"
+    },
+    {
+      "id": 1796760388057,
+      "text": "কাস্টমার সংরক্ষণ: Samim elc",
+      "time": "৯/১২/২০২৬, ২:০৬:২৮ AM"
+    },
+    {
+      "id": 1796757848041,
+      "text": "কাস্টমার সংরক্ষণ: Sohag elc",
+      "time": "৯/১২/২০২৬, ১:২৪:০৮ AM"
+    },
+    {
+      "id": 1796757780501,
+      "text": "এসআর সংরক্ষণ: Asadul",
+      "time": "৯/১২/২০২৬, ১:২৩:০০ AM"
+    },
+    {
+      "id": 1796756951764,
+      "text": "কাস্টমার সংরক্ষণ: sohag elc",
+      "time": "৯/১২/২০২৬, ১:০৯:১১ AM"
+    }
+  ]
+}
