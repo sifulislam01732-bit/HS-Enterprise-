@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hs-dealer-v19';
+const CACHE_NAME = 'hs-dealer-v24';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./', './index.html', './manifest.json'])));
   self.skipWaiting();

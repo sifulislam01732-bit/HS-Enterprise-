@@ -326,6 +326,85 @@
     const ico = (n) => `<svg class="ico" viewBox="0 0 24 24">${SVG_PATHS[n] || ''}</svg>`;
 
     const DEFAULT_COMPANIES = ['এমইপি গ্রুপ', 'ওয়ালটন লাইটিং', 'ওয়ালটন সুইচ-সকেট', 'অন্যান্য মালামাল'];
+    const MEP_PRODUCT_GROUPS = [
+      {
+        group: '১. সুইচ ও সকেট (Switches & Sockets)',
+        cat: 'সুইচ / সকেট',
+        items: [
+          '2 Pin Plug', '3 Pin Plug', '2 Pin Tumbler', '3 Pin Tumbler', 'Tumbler Switch',
+          'Main Switch', 'Smart Gang Switch', 'Elite Gang Switch', 'Premium Gang Switch',
+          'Golden Gang Switch', 'Elegant Gang Switch', 'Imperial Gang Switch',
+          'Snow White Gang Switch', 'MKP Gang Switch', 'Piano Switch', 'Piano Switch Plate',
+          'Tester Series', 'Cutout Series', 'Royal Series', 'Bed Switch Series',
+          'DP Switch', 'Universal Socket', 'Extension Multi Socket'
+        ]
+      },
+      {
+        group: '২. ইলেকট্রিক্যাল এক্সেসরিজ (Electrical Accessories)',
+        cat: 'অন্যান্য',
+        items: [
+          'Plastic Board', 'PVC Pipe Fittings', 'PVC Pipe – Grade A', 'PVC Pipe – Grade D',
+          'Water Grade Pipe', 'Cable Clamp', 'Ceiling Rose', 'Pendant Holder', 'Fan Hook Box',
+          'Conceal Board', 'Circuit Breaker SB 04K', 'Circuit Breaker Box', 'Capacitor-Ballast',
+          'Electric Conduit Pipe', 'UPVC Electric Pipe', 'Pipe Accessories', 'Blank Plate',
+          'Power Plug', 'Door Bell Switch', 'Fan Regulator'
+        ]
+      },
+      {
+        group: '৩. লাইটিং পণ্য (Lighting Products)',
+        cat: 'এলইডি লাইট',
+        items: [
+          'LED Bulb', 'Emergency LED Bulb', 'LED Tube Light', 'Bright Tube Light',
+          'Elite Tube Light', 'LED Panel Light', 'LED Night Light', 'Solar LED Light',
+          'Rechargeable / SPLR LED Light', 'Mini Torch', 'Portable Light'
+        ]
+      },
+      {
+        group: '৪. লাইটিং ভ্যারিয়েন্ট (Lighting Variants)',
+        cat: 'এলইডি লাইট',
+        items: [
+          '6W LED Bulb', '12W LED Bulb', '18W LED Bulb', '12W LED Panel / Downlight',
+          '10W Tube Light', '20W Tube Light', '30W Tube Light', '40W Tube Light',
+          '40W Tube Light with Reflector (FWR)', '60W Elite Tube Light', '85W Elite Tube Light',
+          '25W PS Light', '40W PS Light', '50W PS Light', '60W PS Light',
+          '40W Blue PS Light', '3W Mini Light'
+        ]
+      },
+      {
+        group: '৫. ফ্যান পণ্য (Fan Products)',
+        cat: 'ফ্যান',
+        items: ['Ceiling Fan', 'Exhaust Fan']
+      },
+      {
+        group: '৬. অন্যান্য আইটেম (Other Items)',
+        cat: 'অন্যান্য',
+        items: ['2000mAh Battery Cell', 'Electric Conduit / Pipe Items']
+      }
+    ];
+    function renderCatalogItemsOptions(groupIdx) {
+      if (groupIdx === '' || groupIdx === 'all' || groupIdx === undefined) {
+        return '<option value="">-- তালিকা থেকে পণ্য বাছুন (৭৫টি) --</option>' +
+          MEP_PRODUCT_GROUPS.map((g, gi) =>
+            `<optgroup label="${escapeHtml(g.group)}">` +
+            g.items.map(it => `<option value="${escapeHtml(it)}" data-cat="${escapeHtml(g.cat)}">${escapeHtml(it)}</option>`).join('') +
+            `</optgroup>`
+          ).join('');
+      }
+      const g = MEP_PRODUCT_GROUPS[Number(groupIdx)];
+      if (!g) return '<option value="">-- পণ্য নেই --</option>';
+      return `<option value="">-- ${escapeHtml(g.group)} (${g.items.length}টি) --</option>` +
+        g.items.map(it => `<option value="${escapeHtml(it)}" data-cat="${escapeHtml(g.cat)}">${escapeHtml(it)}</option>`).join('');
+    }
+    function renderCatalogPickerHtml(formId) {
+      return `<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:12px;font-weight:700;color:#3730a3">MEP গ্রুপ ক্যাটালগ থেকে গ্রুপ অনুযায়ী দ্রুত বাছুন (৭৫টি পণ্য)</div>
+        <div class="form-grid-2">
+          <div class="field"><label>১. ক্যাটাগরি গ্রুপ</label><select class="input catalog-group-sel" data-form="${formId}"><option value="all">সব গ্রুপ (৭৫টি পণ্য)</option>${MEP_PRODUCT_GROUPS.map((g,i)=>`<option value="${i}">${escapeHtml(g.group)} (${g.items.length})</option>`).join('')}</select></div>
+          <div class="field"><label>২. পণ্য বাছুন</label><select class="input catalog-item-sel" data-form="${formId}">${renderCatalogItemsOptions('all')}</select></div>
+        </div>
+        <datalist id="mep-all-datalist">${MEP_PRODUCT_GROUPS.flatMap(g=>g.items.map(it=>`<option value="${escapeHtml(it)}">`)).join('')}</datalist>
+      </div>`;
+    }
     const EMPTY_DATA = {
       settings: {
         businessName: 'HS Enterprise',
@@ -354,6 +433,7 @@
       expenses: [],
       returns: [],
       supplierPayments: [],
+      warranties: [],
       salaryLogs: [],
       smsLogs: [],
       auditLogs: []
@@ -380,6 +460,7 @@
         expenses: Array.isArray(d.expenses) ? d.expenses : [],
         returns: Array.isArray(d.returns) ? d.returns : [],
         supplierPayments: Array.isArray(d.supplierPayments) ? d.supplierPayments : [],
+        warranties: Array.isArray(d.warranties) ? d.warranties : [],
         salaryLogs: Array.isArray(d.salaryLogs) ? d.salaryLogs : [],
         smsLogs: Array.isArray(d.smsLogs) ? d.smsLogs : [],
         auditLogs: Array.isArray(d.auditLogs) ? d.auditLogs : []
@@ -474,6 +555,10 @@
       tab: 'dashboard',
       tabHistory: [],
       pinEntry: '',
+      pdfPreview: null,
+      dueRouteFilter: 'All',
+      priceListComp: 'All',
+      cashNotes: { 1000: 0, 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0, 5: 0, 1: 0 },
       memoReturnOrderId: null,
       editOrderId: null,
       prodGroup: 'All',
@@ -710,21 +795,58 @@
       let offset = 0;
       parts.forEach(p => { merged.set(p, offset); offset += p.length; });
       const blob = new Blob([merged], { type: 'application/pdf' });
-      const dataUrl = 'data:application/pdf;base64,' + uint8ToBase64(merged);
-      return { blob, dataUrl };
+      const b64 = uint8ToBase64(merged);
+      return { blob, b64, dataUrl: 'data:application/pdf;base64,' + b64, imgDataUrl: c.toDataURL('image/jpeg', 0.94) };
     }
 
-    function downloadCanvasPdf(title, subtitle, lines, filename, shareMode = false) {
+    function safePdfName(name) {
+      const clean = String(name || 'document').replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+      return clean.endsWith('.pdf') ? clean : (clean || 'HS-Enterprise') + '.pdf';
+    }
+
+    async function downloadCanvasPdf(title, subtitle, lines, filename, shareMode = false) {
       try {
-        const { blob, dataUrl } = buildPdfFromCanvas(title, subtitle, lines);
+        const safeName = safePdfName(filename);
+        const { blob, b64, dataUrl, imgDataUrl } = buildPdfFromCanvas(title, subtitle, lines);
+        const isWebView = /; wv\)/i.test(navigator.userAgent) || /WebIntoApp/i.test(navigator.userAgent);
         if (shareMode && navigator.share) {
-          const f = new File([blob], filename, { type: 'application/pdf' });
+          const f = new File([blob], safeName, { type: 'application/pdf' });
           if (navigator.canShare && navigator.canShare({ files: [f] })) {
-            navigator.share({ files: [f], title: subtitle }).catch(() => smartDownload(blob, filename, '', dataUrl));
+            navigator.share({ files: [f], title: subtitle }).catch(() => {
+              state.pdfPreview = { title: subtitle, filename: safeName, imgDataUrl, dataUrl };
+              render();
+            });
             return;
           }
         }
-        smartDownload(blob, filename, '', dataUrl);
+        if (isWebView) {
+          const gdUrl = (state.data.settings.gdriveWebhookUrl || '').trim();
+          if (gdUrl && gdUrl.startsWith('https://') && navigator.onLine) {
+            showToast('PDF ফাইল তৈরি হচ্ছে...', 'info');
+            try {
+              const res = await fetch(gdUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: 'save_pdf', filename: safeName, pdfBase64: b64 })
+              });
+              const r = await res.json();
+              if (r && r.downloadUrl) {
+                const a = document.createElement('a');
+                a.href = r.downloadUrl;
+                a.download = safeName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                showToast(`${safeName} ফোনে ডাউনলোড শুরু হয়েছে!`);
+                return;
+              }
+            } catch (_) {}
+          }
+          state.pdfPreview = { title: subtitle, filename: safeName, imgDataUrl, dataUrl };
+          render();
+          return;
+        }
+        smartDownload(blob, safeName, '', dataUrl);
       } catch (_) { showToast('পিডিএফ তৈরি হয়নি', 'error'); }
     }
 
@@ -973,7 +1095,8 @@
       const phone = (fd.get('phone') || '').trim();
       if (!shopName || !phone) { showToast('দোকানের নাম ও মোবাইল নম্বর লিখুন', 'error'); return; }
       const id = (fd.get('id') || '').trim() || ('CUS-' + Date.now().toString().slice(-4));
-      const obj = { id, shopName, name: name || shopName, phone, address: (fd.get('address') || '').trim(), srId: (fd.get('srId') || '').trim(), due: toEnNum(fd.get('due') || 0) };
+      const obj = { id, shopName, name: name || shopName, phone, address: (fd.get('address') || '').trim(),
+        promiseDate: (fd.get('promiseDate') || '').trim(), srId: (fd.get('srId') || '').trim(), due: toEnNum(fd.get('due') || 0) };
       const idx = state.data.shops.findIndex(x => x.id === id);
       if (idx !== -1) state.data.shops[idx] = obj;
       else state.data.shops.unshift(obj);
@@ -1158,13 +1281,36 @@
     function renderCustomerListHtml() {
       const q = state.searchQuery.toLowerCase().trim();
       const list = state.data.shops.filter(s => !q || s.shopName.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.phone.includes(q) || s.id.toLowerCase().includes(q));
-      return list.length === 0 ? `<p class="empty-state">কোনো কাস্টমার পাওয়া যায়নি।</p>` : list.map(s => `<div class="list-row"><div><strong>${escapeHtml(s.shopName)}</strong> (${escapeHtml(s.id)})<div class="page-sub">${escapeHtml(s.name)} • ${escapeHtml(s.phone)} • ${escapeHtml(s.address||'')}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="badge ${s.due>0?'badge-rose':'badge-green'}">বকেয়া: ${formatCurrency(s.due)}</span><button data-action="open-statement" data-id="${s.id}" class="btn btn-light btn-sm">ইতিহাস</button></div></div>`).join('');
+      return list.length === 0 ? `<p class="empty-state">কোনো কাস্টমার পাওয়া যায়নি।</p>` : list.map(s => `<div class="list-row"><div><strong>${escapeHtml(s.shopName)}</strong> (${escapeHtml(s.id)})<div class="page-sub">${escapeHtml(s.name)} • ${escapeHtml(s.phone)} • ${escapeHtml(s.address||'')}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="badge ${s.due>0?'badge-rose':'badge-green'}">বকেয়া: ${formatCurrency(s.due)}</span><button data-action="open-statement" data-id="${s.id}" class="btn btn-light btn-sm">ইতিহাস</button><button data-action="edit-shop" data-id="${s.id}" class="btn btn-light btn-sm">এডিট</button><button data-action="delete-shop" data-id="${s.id}" class="btn btn-rose btn-sm">মুছুন</button></div></div>`).join('');
     }
 
     function renderDueListHtml() {
-      const q = state.dueSearch.toLowerCase().trim();
-      const dueShops = state.data.shops.filter(s => Number(s.due || 0) > 0 && (!q || s.shopName.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.phone.includes(q)));
-      return dueShops.length === 0 ? `<div class="card empty-state">কোনো বকেয়া নেই।</div>` : dueShops.map(s => `<div class="card" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between"><div><strong>${escapeHtml(s.shopName)}</strong><div class="page-sub">মোবাইল: ${escapeHtml(s.phone)}</div></div><span class="badge badge-rose" style="font-size:13px">${formatCurrency(s.due)}</span></div><div style="display:flex;gap:8px"><button data-action="set-tab" data-tab="collection" class="btn btn-green btn-sm">টাকা আদায়</button><button data-action="open-statement" data-id="${s.id}" class="btn btn-light btn-sm">ইতিহাস ও পিডিএফ</button></div></div>`).join('');
+      const q = state.dueSearch.trim().toLowerCase();
+      const rf = state.dueRouteFilter || 'All';
+      const list = state.data.shops.filter(s => {
+        if (Number(s.due || 0) <= 0) return false;
+        if (rf !== 'All' && (s.address || '').trim() !== rf) return false;
+        return !q || s.shopName.toLowerCase().includes(q) || s.phone.includes(q) || (s.address||'').toLowerCase().includes(q);
+      });
+      return list.length === 0 ? `<p class="empty-state" style="grid-column:1/-1">এই ফিল্টারে কোনো বকেয়া দোকান নেই।</p>` : list.map(s => {
+        const msg = `আসসালামু আলাইকুম, ${state.data.settings.businessName} থেকে আপনার বর্তমান বকেয়া ${formatCurrency(s.due)}।`;
+        const wa = formatWaPhone(s.phone);
+        return `<div class="card" style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div><strong>${escapeHtml(s.shopName)}</strong><div class="page-sub">${escapeHtml(s.phone)} ${s.address ? '• ' + escapeHtml(s.address) : ''}</div></div>
+            <strong style="color:#be123c;font-size:16px">${formatCurrency(s.due)}</strong>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;font-size:11.5px">
+            <span class="page-sub">তাগাদার তারিখ:</span>
+            <input type="date" value="${escapeHtml(s.promiseDate||'')}" data-promise-shop="${s.id}" class="input" style="padding:4px 8px;font-size:11.5px;max-width:155px" />
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button data-action="open-statement" data-id="${s.id}" class="btn btn-light btn-sm">লেজার</button>
+            ${s.phone ? `<a href="sms:${escapeHtml(s.phone)}?body=${encodeURIComponent(msg)}" class="btn btn-blue btn-sm">SMS</a>` : ''}
+            ${wa ? `<a href="https://wa.me/${escapeHtml(wa)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn btn-green btn-sm">WhatsApp</a>` : ''}
+          </div>
+        </div>`;
+      }).join('');
     }
 
     function renderProductListHtml() {
@@ -1384,6 +1530,25 @@
           ${state.data.settings.gdriveWebhookUrl ? `<button type="button" data-action="drive-push" class="btn btn-green btn-sm">এখনই Drive সেভ</button>` : `<button type="button" data-action="set-tab" data-tab="settings" class="btn btn-dark btn-sm">সেটআপ করুন</button>`}
         </div>
 
+        ${(() => {
+          const tD = todayStr();
+          const dueToday = state.data.shops.filter(s => Number(s.due || 0) > 0 && s.promiseDate && s.promiseDate <= tD);
+          if (dueToday.length === 0) return '';
+          return `
+            <div class="card-flush" style="border-color:#fda4af">
+              <div class="card-head" style="background:#fff1f2;color:#9f1239">
+                <span>আজকের কালেকশন তাগাদা (${dueToday.length} দোকান প্রতিশ্রুত তারিখ)</span>
+                <button type="button" data-action="set-tab" data-tab="dues" class="btn btn-rose btn-sm">সব দেখুন</button>
+              </div>
+              ${dueToday.slice(0,5).map(s => {
+                const msg = `আসসালামু আলাইকুম, ${state.data.settings.businessName} থেকে আজ (${tD}) আপনার বকেয়া ${formatCurrency(s.due)} পরিশোধের কথা ছিল।`;
+                const wa = formatWaPhone(s.phone);
+                return `<div class="list-row"><div><strong>${escapeHtml(s.shopName)}</strong> <span class="page-sub">(তারিখ: ${escapeHtml(s.promiseDate)})</span></div><div style="display:flex;gap:6px;align-items:center"><strong style="color:#be123c">${formatCurrency(s.due)}</strong>${s.phone?`<a href="sms:${escapeHtml(s.phone)}?body=${encodeURIComponent(msg)}" class="btn btn-blue btn-sm">SMS</a>`:''}${wa?`<a href="https://wa.me/${escapeHtml(wa)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn btn-green btn-sm">WhatsApp</a>`:''}</div></div>`;
+              }).join('')}
+            </div>
+          `;
+        })()}
+
         ${(pendCols > 0 || pendOrds > 0) ? `
           <div class="card" style="background:#ecfdf5;border-color:#6ee7b7;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;flex-wrap:wrap">
             <span style="font-size:12px;font-weight:700;color:#065f46">এসআর থেকে নতুন: ${pendOrds}টি অর্ডার, ${pendCols}টি আদায় অপেক্ষমাণ</span>
@@ -1434,6 +1599,20 @@
 
     function renderModals() {
       let html = '';
+      if (state.pdfPreview) {
+        const pv = state.pdfPreview;
+        html += `<div class="modal-backdrop"><div class="modal-box"><div class="modal-head"><span>${escapeHtml(pv.title)}</span><button type="button" data-action="close-pdf-preview" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
+          <div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700">
+            ফোনের APK অ্যাপ থেকে সরাসরি ফাইল সেভ না হলে নিচের ছবিটি চেপে ধরে সেভ করুন অথবা Chrome ব্রাউজারে লিংক খুলে PDF ডাউনলোড করুন।
+          </div>
+          <img src="${pv.imgDataUrl}" alt="PDF Preview" style="width:100%;border:1px solid #cbd5e1;border-radius:10px" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+            <a href="${pv.imgDataUrl}" download="${escapeHtml(pv.filename.replace('.pdf','.jpg'))}" class="btn btn-green btn-sm">ছবি সেভ (JPG)</a>
+            <a href="${pv.dataUrl}" download="${escapeHtml(pv.filename)}" class="btn btn-indigo btn-sm">PDF চেষ্টা করুন</a>
+            <button type="button" data-action="close-pdf-preview" class="btn btn-light btn-sm">বন্ধ করুন</button>
+          </div>
+        </div></div></div>`;
+      }
 
       if (state.lowStockOpen) {
         const grouped = {};
@@ -1578,11 +1757,12 @@
           const p = payload || { id: '', company: defaultCompany || state.data.companies[0], category: 'কেবল / তার', name: '', sku: '', costPrice: '', price: '', stock: '', minStock: 10, unit: 'পিস' };
           html += `<div class="modal-backdrop"><form id="crud-product-form" novalidate class="modal-box"><div class="modal-head"><span>${p.id?'পণ্য সম্পাদনা':'নতুন ইলেকট্রিক পণ্য'}</span><button type="button" data-action="close-modal" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
             <input type="hidden" name="id" value="${escapeHtml(p.id)}" />
+            ${p.id ? '' : renderCatalogPickerHtml('crud-product-form')}
             <div class="form-grid-2">
               <div class="field"><label>কোম্পানি *</label><select name="company" class="input">${state.data.companies.map(c=>`<option value="${escapeHtml(c)}" ${c===p.company?'selected':''}>${escapeHtml(c)}</option>`).join('')}</select></div>
               <div class="field"><label>ধরন</label><select name="category" class="input">${['কেবল / তার','এলইডি লাইট','সুইচ / সকেট','ব্রেকার','ফ্যান','অন্যান্য'].map(ct=>`<option value="${ct}" ${ct===p.category?'selected':''}>${ct}</option>`).join('')}</select></div>
             </div>
-            <div class="field"><label>পণ্যের নাম *</label><input name="name" value="${escapeHtml(p.name)}" placeholder="যেমন: এমইপি ১.৫ তার / ওয়ালটন ১২ ওয়াট লাইট" class="input" /></div>
+            <div class="field"><label>পণ্যের নাম *</label><input name="name" list="mep-all-datalist" value="${escapeHtml(p.name)}" placeholder="যেমন: এমইপি ১.৫ তার / ওয়ালটন ১২ ওয়াট লাইট" class="input" /></div>
             <div class="form-grid-2"><div class="field"><label>কোড / বারকোড</label><input name="sku" value="${escapeHtml(p.sku)}" class="input" /></div><div class="field"><label>একক</label><select name="unit" class="input">${['পিস','কয়েল','প্যাকেট','বক্স','মিটার','গজ'].map(u=>`<option value="${u}" ${u===p.unit?'selected':''}>${u}</option>`).join('')}</select></div></div>
             <div class="form-grid-2">
               <div class="field"><label>কেনা রেট (Buy Rate ৳)</label><input type="number" name="costPrice" value="${escapeHtml(p.costPrice??p.tpRate??'')}" placeholder="কেনা দর" class="input" /></div>
@@ -1593,6 +1773,27 @@
               <div class="field"><label>মিনিমাম স্টক সতর্কতা</label><input type="number" name="minStock" value="${escapeHtml(p.minStock??10)}" class="input" /></div>
             </div>
             <button type="button" data-action="save-prod-btn" class="btn btn-green w-full">সংরক্ষণ করুন</button>
+          </div></form></div>`;
+        } else if (type === 'shop') {
+          const sh = payload || { id: '', shopName: '', name: '', phone: '', address: '', due: 0, promiseDate: '' };
+          html += `<div class="modal-backdrop"><form id="crud-shop-form" novalidate class="modal-box"><div class="modal-head"><span>দোকানদার / কাস্টমার এডিট</span><button type="button" data-action="close-modal" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
+            <input type="hidden" name="id" value="${escapeHtml(sh.id)}" />
+            <div class="form-grid-2">
+              <div class="field"><label>দোকানের নাম *</label><input name="shopName" value="${escapeHtml(sh.shopName)}" class="input" /></div>
+              <div class="field"><label>কাস্টমারের নাম</label><input name="name" value="${escapeHtml(sh.name)}" class="input" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field"><label>মোবাইল নম্বর *</label><input name="phone" value="${escapeHtml(sh.phone)}" class="input" /></div>
+              <div class="field"><label>ঠিকানা / এলাকা</label><input name="address" value="${escapeHtml(sh.address||'')}" class="input" /></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field"><label>বর্তমান বকেয়া (৳)</label><input type="number" name="due" value="${escapeHtml(sh.due??0)}" class="input" /></div>
+              <div class="field"><label>পরবর্তী আদায়ের তারিখ</label><input type="date" name="promiseDate" value="${escapeHtml(sh.promiseDate||'')}" class="input" /></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" data-action="save-shop-btn" class="btn btn-green" style="flex:1">আপডেট সংরক্ষণ করুন</button>
+              ${sh.id ? `<button type="button" data-action="delete-shop" data-id="${escapeHtml(sh.id)}" class="btn btn-rose">মুছে ফেলুন</button>` : ''}
+            </div>
           </div></form></div>`;
         } else if (type === 'sr') {
           const s = payload || { id: '', name: '', phone: '', route: '', pin: '1234', target: 200000, commissionPct: 2, baseSalary: 0 };
@@ -1654,6 +1855,9 @@
         ['sr', '১০। এসআর ও কমিশন', 'users'],
         ['sms', '১১। এসএমএস ইতিহাস', 'msg'],
         ['reports', '১২। দৈনিক/মাসিক/বার্ষিক', 'chart'],
+        ['pricelist', 'রেট লিস্ট ও ফাইল আপলোড', 'book'],
+        ['warranty', 'ওয়ারেন্টি রিপ্লেসমেন্ট', 'shield'],
+        ['cashtally', 'ক্যাশ নোট কাউন্টার', 'wallet'],
         ['settings', 'সেটিংস ও ব্যাকআপ', 'settings']
       ];
 
@@ -1668,6 +1872,7 @@
               <div class="field"><label>মোবাইল নম্বর *</label><input name="phone" placeholder="017..." class="input" /></div>
               <div class="field"><label>ঠিকানা</label><input name="address" placeholder="বাজার / এলাকা" class="input" /></div>
               <div class="field"><label>পূর্বের বকেয়া (৳)</label><input type="number" name="due" value="0" class="input" /></div>
+              <div class="field"><label>পরবর্তী আদায়ের তারিখ (ঐচ্ছিক)</label><input type="date" name="promiseDate" class="input" /></div>
             </div>
             <button type="button" data-action="save-inline-cus" class="btn btn-green w-full">সংরক্ষণ করুন</button>
           </form>
@@ -1772,7 +1977,7 @@
         const rets = state.data.returns || [];
         const totalRet = rets.reduce((s, r) => s + Number(r.amount || 0), 0);
         body = `
-          <div class="page-header"><div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">মাল ফেরত (সেলস রিটার্ন)</h2></div><span class="badge badge-amber">মোট ফেরত: ${formatCurrency(totalRet)}</span></div>
+          <div class="page-header"><div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">মাল ফেরত (সেলস রিটার্ন)</h2></div><div style="display:flex;gap:6px;align-items:center"><button type="button" data-action="set-tab" data-tab="warranty" class="btn btn-indigo btn-sm">ওয়ারেন্টি পরিবর্তন</button><span class="badge badge-amber">মোট ফেরত: ${formatCurrency(totalRet)}</span></div></div>
           <form id="sales-return-form" novalidate class="card" style="display:flex;flex-direction:column;gap:10px">
             <strong>দোকানদারের ফেরত মাল এন্ট্রি করুন</strong>
             <div class="form-grid-2">
@@ -1801,7 +2006,7 @@
         const pCols = state.data.pendingCollections || [];
         const cols = state.data.collections.filter(c => c.txType !== 'Debit');
         body = `
-          <div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">৪। টাকা আদায় (কালেকশন)</h2></div>
+          <div class="page-header"><div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">৪। টাকা আদায় (কালেকশন)</h2></div><button type="button" data-action="set-tab" data-tab="cashtally" class="btn btn-dark btn-sm">ক্যাশ নোট কাউন্টার</button></div>
           ${pCols.length > 0 ? `<div class="card-flush"><div class="card-head" style="background:#fffbeb;color:#92400e">এসআর কর্তৃক পাঠানো আদায় (অনুমোদন বাকি)</div>${pCols.map(pc=>{const s=state.data.shops.find(x=>x.id===pc.shopId);return `<div class="list-row"><div><strong>${escapeHtml(s?s.shopName:'')}</strong> • ${formatCurrency(pc.amount)} (${escapeHtml(pc.method)})<div class="page-sub">${escapeHtml(pc.date)} • এসআর: ${escapeHtml(pc.srName||'')}</div></div><div style="display:flex;gap:6px"><button data-action="approve-pcol" data-id="${pc.id}" class="btn btn-green btn-sm">অনুমোদন</button><button data-action="reject-pcol" data-id="${pc.id}" class="btn btn-rose btn-sm">বাতিল</button></div></div>`;}).join('')}</div>` : ''}
           <div class="grid-2">
             <form id="collect-form" novalidate class="card" style="display:flex;flex-direction:column;gap:10px">
@@ -1832,22 +2037,26 @@
           </div>
         `;
       } else if (state.tab === 'dues') {
+        const routes = [...new Set(state.data.shops.map(s=>(s.address||'').trim()).filter(Boolean))];
         body = `
           <div class="page-header">
             <div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">৫। বকেয়া হিসাব</h2></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button type="button" data-action="pdf-all-dues" class="btn btn-rose btn-sm">${ico('printer')} সব বকেয়া তালিকা PDF</button>
+              <button type="button" data-action="pdf-all-dues" class="btn btn-rose btn-sm">${ico('printer')} রুট/সব বকেয়া PDF</button>
               <button type="button" data-action="share-pdf-all-dues" class="btn btn-indigo btn-sm">শেয়ার / প্রিন্ট (APK)</button>
             </div>
           </div>
-          <input id="due-search-input" value="${escapeHtml(state.dueSearch)}" placeholder="নাম বা মোবাইল দিয়ে খুঁজুন..." class="input" />
+          <div class="form-grid-2">
+            <input id="due-search-input" value="${escapeHtml(state.dueSearch)}" placeholder="নাম বা মোবাইল দিয়ে খুঁজুন..." class="input" />
+            <select id="due-route-select" class="input"><option value="All">সব এলাকা / রুট</option>${routes.map(r=>`<option value="${escapeHtml(r)}" ${state.dueRouteFilter===r?'selected':''}>${escapeHtml(r)}</option>`).join('')}</select>
+          </div>
           <div id="due-list-container" class="grid-2">${renderDueListHtml()}</div>
         `;
       } else if (state.tab === 'products') {
         const gf = state.prodGroup;
         const allSt = getStockStats();
         body = `
-          <div class="page-header"><div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">পণ্য ও স্টক — ৪টি গ্রুপ</h2></div><div style="display:flex;gap:6px"><button data-action="set-pg" data-g="All" class="btn btn-sm ${gf==='All'?'btn-dark':'btn-light'}">সব গ্রুপ</button><button data-action="open-modal" data-type="product" class="btn btn-green">${ico('plus')} পপ-আপ এন্ট্রি</button></div></div>
+          <div class="page-header"><div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">পণ্য ও স্টক — ৪টি গ্রুপ</h2></div><div style="display:flex;gap:6px"><button data-action="set-pg" data-g="All" class="btn btn-sm ${gf==='All'?'btn-dark':'btn-light'}">সব গ্রুপ</button><button data-action="set-tab" data-tab="pricelist" class="btn btn-indigo btn-sm">রেট লিস্ট / ফাইল</button><button data-action="open-modal" data-type="product" class="btn btn-green">${ico('plus')} পপ-আপ এন্ট্রি</button></div></div>
           <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr)">
             <div class="kpi-pastel kpi-green"><div class="kpi-label">মোট স্টক মূল্য (কেনা)</div><div class="kpi-val">${formatCurrency(allSt.buyVal)}</div></div>
             <div class="kpi-pastel kpi-blue"><div class="kpi-label">মোট স্টক মূল্য (MRP)</div><div class="kpi-val">${formatCurrency(allSt.sellVal)}</div></div>
@@ -1856,9 +2065,10 @@
 
           <form id="inline-product-form" novalidate class="card" style="display:flex;flex-direction:column;gap:10px">
             <strong>নিজে নতুন পণ্য এন্ট্রি করুন (কেনা রেট ও বিক্রয় রেট)</strong>
+            ${renderCatalogPickerHtml('inline-product-form')}
             <div class="form-grid-3">
               <div class="field"><label>কোম্পানি গ্রুপ *</label><select name="company" class="input">${state.data.companies.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select></div>
-              <div class="field"><label>পণ্যের নাম *</label><input name="name" placeholder="যেমন: এমইপি ১.৫ তার" class="input" /></div>
+              <div class="field"><label>পণ্যের নাম *</label><input name="name" list="mep-all-datalist" placeholder="যেমন: এমইপি ১.৫ তার" class="input" /></div>
               <div class="field"><label>একক</label><select name="unit" class="input">${['পিস','কয়েল','প্যাকেট','বক্স','মিটার','গজ'].map(u=>`<option value="${u}">${u}</option>`).join('')}</select></div>
             </div>
             <div class="form-grid-2">
@@ -1988,6 +2198,86 @@
           <div class="kpi-grid"><div class="kpi-pastel kpi-green"><div class="kpi-label">মোট বিক্রয়</div><div class="kpi-val">${formatCurrency(sal)}</div></div><div class="kpi-pastel kpi-blue"><div class="kpi-label">মোট আদায়</div><div class="kpi-val">${formatCurrency(col)}</div></div><div class="kpi-pastel kpi-orange"><div class="kpi-label">মোট খরচ ও ফেরত</div><div class="kpi-val">${formatCurrency(exp + ret)}</div></div><div class="kpi-pastel kpi-purple"><div class="kpi-label">নিট লাভ</div><div class="kpi-val">${formatCurrency(netPr)}</div><div class="kpi-sub">লাভের হার: ${prPct}%</div></div></div>
           <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><strong>বর্তমান মোট স্টক মূল্য</strong><div class="page-sub">কেনা রেটে: ${formatCurrency(stStats.buyVal)} • বিক্রয় রেটে: ${formatCurrency(stStats.sellVal)}</div></div><span class="badge badge-green">${stStats.count} পণ্য (${stStats.totalQty} একক)</span></div></div>
         `;
+            } else if (state.tab === 'pricelist') {
+        const compF = state.priceListComp || 'All';
+        const plist = compF === 'All' ? state.data.products : state.data.products.filter(p => p.company === compF);
+        body = `
+          <div class="page-header">
+            <div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">পাইকারি রেট লিস্ট ও অটো-আপডেট</h2></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" data-action="pdf-pricelist" class="btn btn-green btn-sm">${ico('printer')} রেট লিস্ট PDF</button>
+              <button type="button" data-action="share-pdf-pricelist" class="btn btn-indigo btn-sm">শেয়ার (APK)</button>
+            </div>
+          </div>
+          <div class="card" style="background:#eff6ff;border-color:#bfdbfe;display:flex;flex-direction:column;gap:8px">
+            <strong>ফাইল দিয়ে অটোমেটিক দাম ও পণ্য আপডেট করুন (.xlsx / .csv)</strong>
+            <div class="page-sub">আপনার এক্সেল বা সিএসভি ফাইলটি এখানে দিলে মিল থাকা পণ্যের কেনা ও বিক্রয় রেট অটো আপডেট হবে এবং নতুন পণ্য যোগ হয়ে যাবে।</div>
+            <div class="form-grid-2">
+              <input id="pricelist-file-input" type="file" accept=".xlsx,.xls,.csv,.txt" class="input" />
+              <select id="pricelist-comp-select" class="input"><option value="All">সব কোম্পানি (${state.data.products.length})</option>${state.data.companies.map(c=>`<option value="${escapeHtml(c)}" ${compF===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}</select>
+            </div>
+          </div>
+          <div class="card-flush table-wrap">
+            <table><thead><tr><th>পণ্য</th><th>কোম্পানি</th><th style="text-align:right">কেনা রেট</th><th style="text-align:right">বিক্রয় রেট</th><th style="text-align:right">স্টক</th></tr></thead>
+            <tbody>${plist.length===0?`<tr><td colspan="5" class="empty-state">কোনো পণ্য নেই।</td></tr>`:plist.map(p=>`<tr><td><strong>${escapeHtml(p.name)}</strong></td><td>${escapeHtml(p.company)}</td><td style="text-align:right">${formatCurrency(prodBuy(p))}</td><td style="text-align:right;font-weight:800;color:#15803d">${formatCurrency(prodSell(p))}</td><td style="text-align:right">${p.stock} ${escapeHtml(p.unit||'পিস')}</td></tr>`).join('')}</tbody></table>
+          </div>
+        `;
+      } else if (state.tab === 'warranty') {
+        const wList = state.data.warranties || [];
+        const pendingW = wList.filter(w => w.claimStatus !== 'পাওয়া গেছে').length;
+        body = `
+          <div class="page-header">
+            <div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">ওয়্যারেন্টি রিপ্লেসমেন্ট ট্র্যাকার</h2></div>
+            <span class="badge badge-amber">কোম্পানিতে ক্লেইম বাকি: ${pendingW} টি</span>
+          </div>
+          <form id="warranty-form" novalidate class="card" style="display:flex;flex-direction:column;gap:10px">
+            <strong>নষ্ট ওয়ারেন্টি পণ্য বদলে দিন (লাইট / ব্রেকার)</strong>
+            <div class="form-grid-2">
+              <div class="field"><label>কাস্টমার / দোকান *</label><select name="shopId" class="input">${state.data.shops.map(s=>`<option value="${s.id}">${escapeHtml(s.shopName)}</option>`).join('')}</select></div>
+              <div class="field"><label>পণ্য *</label><select name="productId" class="input">${state.data.products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)} (স্টক: ${p.stock})</option>`).join('')}</select></div>
+            </div>
+            <div class="form-grid-3">
+              <div class="field"><label>পরিমাণ *</label><input type="number" name="qty" value="1" class="input" /></div>
+              <div class="field"><label>নোট / সিরিয়াল</label><input name="note" placeholder="যেমন: ১ বছর ওয়ারেন্টি" class="input" /></div>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding-top:18px"><input type="checkbox" name="deductStock" checked /> স্টক থেকে নতুন পণ্য দিন</label>
+            </div>
+            <button type="button" data-action="save-warranty" class="btn btn-indigo w-full">ওয়ারেন্টি রিপ্লেসমেন্ট সেভ করুন</button>
+          </form>
+          <div class="card-flush">
+            <div class="card-head">ওয়ারেন্টি তালিকা (${wList.length})</div>
+            ${wList.length===0?`<p class="empty-state">কোনো ওয়ারেন্টি এন্ট্রি নেই।</p>`:wList.map(w=>`
+              <div class="list-row">
+                <div><strong>${escapeHtml(w.shopName)}</strong> — ${escapeHtml(w.productName)} (${w.qty} টি)<div class="page-sub">${escapeHtml(w.date)} • ${escapeHtml(w.note||'')} • অবস্থা: <strong>${escapeHtml(w.claimStatus)}</strong></div></div>
+                ${w.claimStatus!=='পাওয়া গেছে'?`<button type="button" data-action="claim-warranty" data-id="${w.id}" class="btn btn-green btn-sm">কোম্পানি থেকে পেলাম</button>`:`<span class="badge badge-green">সম্পন্ন</span>`}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.tab === 'cashtally') {
+        const tDay = todayStr();
+        const todayCol = state.data.collections.filter(c => c.date === tDay && c.txType !== 'Debit').reduce((s, c) => s + Number(c.amount || 0), 0) + state.data.orders.filter(o => o.date === tDay && o.saleType === 'retail').reduce((s, o) => s + Number(o.paid || 0), 0);
+        const todayExp = state.data.expenses.filter(e => e.date === tDay).reduce((s, e) => s + Number(e.amount || 0), 0);
+        const expectedCash = todayCol - todayExp;
+        const notes = state.cashNotes || {};
+        const denoms = [1000, 500, 200, 100, 50, 20, 10, 5, 1];
+        const counted = denoms.reduce((s, d) => s + d * Number(notes[d] || 0), 0);
+        const diff = counted - expectedCash;
+        body = `
+          <div class="page-header">
+            <div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">দিনশেষের ক্যাশ নোট কাউন্টার</h2></div>
+            <button type="button" data-action="reset-cashtally" class="btn btn-light btn-sm">রিসেট</button>
+          </div>
+          <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr)">
+            <div class="kpi-pastel kpi-blue"><div class="kpi-label">হিসাব অনুযায়ী ক্যাশ</div><div class="kpi-val">${formatCurrency(expectedCash)}</div><div class="kpi-sub">আদায় ${formatCurrency(todayCol)} − খরচ ${formatCurrency(todayExp)}</div></div>
+            <div class="kpi-pastel kpi-green"><div class="kpi-label">ক্যাশ বক্সে গোনা টাকা</div><div class="kpi-val" id="cash-counted-val">${formatCurrency(counted)}</div></div>
+            <div class="kpi-pastel ${diff===0?'kpi-green':'kpi-rose'}"><div class="kpi-label">পার্থক্য / গরমিল</div><div class="kpi-val" id="cash-diff-val">${formatCurrency(diff)}</div></div>
+          </div>
+          <div class="card">
+            <div class="grid-3">
+              ${denoms.map(d => `<div class="field"><label>৳ ${d} নোট / কয়েন</label><input type="number" min="0" data-cash-denom="${d}" value="${Number(notes[d]||0)}" class="input" /></div>`).join('')}
+            </div>
+          </div>
+        `;
       } else if (state.tab === 'settings') {
         const snaps = getSnapshots();
         body = `
@@ -2071,6 +2361,7 @@
       else if (a === 'pin-back') { state.pinEntry = state.pinEntry.slice(0, -1); render(); }
       else if (a === 'open-low-stock') { state.lowStockOpen = true; render(); }
       else if (a === 'close-low-stock') { state.lowStockOpen = false; render(); }
+      else if (a === 'close-pdf-preview') { state.pdfPreview = null; render(); }
       else if (a === 'set-pg') { state.prodGroup = btn.dataset.g; render(); }
       else if (a === 'set-rp') { state.reportPeriod = btn.dataset.p; render(); }
       else if (a === 'set-memo-type') { state.memoType = btn.dataset.type; render(); }
@@ -2097,6 +2388,22 @@
         updateMemoLivePreview();
       }
       else if (a === 'save-inline-cus') saveCustomerFromForm('inline-customer-form');
+      else if (a === 'save-shop-btn') saveCustomerFromForm('crud-shop-form');
+      else if (a === 'edit-shop') {
+        const sh = state.data.shops.find(x => x.id === el.dataset.id);
+        if (sh) { state.modal = { type: 'shop', payload: sh }; render(); }
+      }
+      else if (a === 'delete-shop') {
+        const sh = state.data.shops.find(x => x.id === el.dataset.id);
+        if (!sh) return;
+        const msg = Number(sh.due || 0) > 0
+          ? `"${sh.shopName}" এর ${formatCurrency(sh.due)} বকেয়া আছে! তবুও কি মুছে ফেলতে চান?`
+          : `"${sh.shopName}" দোকানদারটি স্থায়ীভাবে মুছে ফেলতে চান?`;
+        if (!confirm(msg)) return;
+        state.data.shops = state.data.shops.filter(x => x.id !== sh.id);
+        addAudit(`দোকানদার মুছে ফেলা: ${sh.shopName}`);
+        state.modal = null; persistAndSync(); showToast('দোকানদার মুছে ফেলা হয়েছে!'); render();
+      }
       else if (a === 'save-prod-btn') saveProductFromForm('crud-product-form');
       else if (a === 'save-inline-prod') saveProductFromForm('inline-product-form');
       else if (a === 'download-sample-csv') {
@@ -2286,16 +2593,54 @@
         }
       }
       else if (a === 'pdf-all-dues' || a === 'share-pdf-all-dues') {
-        const dueShops = state.data.shops.filter(s => Number(s.due || 0) > 0).sort((a,b)=>Number(b.due)-Number(a.due));
+        const rf = state.dueRouteFilter || 'All';
+        const dueShops = state.data.shops.filter(s => Number(s.due || 0) > 0 && (rf === 'All' || (s.address||'').trim() === rf)).sort((a,b)=>Number(b.due)-Number(a.due));
         const grandDue = dueShops.reduce((s, x) => s + Number(x.due || 0), 0);
         const lines = [
-          { text: `তারিখ: ${todayStr()} | মোট বাকি দোকান: ${dueShops.length} টি`, bold: true },
+          { text: `তারিখ: ${todayStr()} | এলাকা: ${rf==='All'?'সব এলাকা':rf} | দোকান: ${dueShops.length} টি`, bold: true },
           '---',
           ...(dueShops.length === 0 ? [{ text: 'কোনো দোকানে বকেয়া নেই।' }] : dueShops.map((s, idx) => ({ text: `${idx+1}. ${s.shopName} (${s.phone||'ফোন নেই'}) — ${formatCurrency(s.due)}`, color: '#1e293b' }))),
           '---',
           { text: `সর্বমোট বকেয়া: ${formatCurrency(grandDue)}`, color: '#be123c', bold: true }
         ];
-        downloadCanvasPdf(state.data.settings.businessName, 'সব কাস্টমারের বকেয়া তালিকা', lines, `All-Dues-${todayStr()}.pdf`, a === 'share-pdf-all-dues');
+        downloadCanvasPdf(state.data.settings.businessName, `কালেকশন ও বকেয়া শিট (${rf==='All'?'সব':rf})`, lines, `Dues-${rf}-${todayStr()}.pdf`, a === 'share-pdf-all-dues');
+      }
+      else if (a === 'pdf-pricelist' || a === 'share-pdf-pricelist') {
+        const cf = state.priceListComp || 'All';
+        const plist = cf === 'All' ? state.data.products : state.data.products.filter(p => p.company === cf);
+        const lines = [
+          { text: `তারিখ: ${todayStr()} | কোম্পানি: ${cf==='All'?'সব কোম্পানি':cf} | মোট: ${plist.length} পণ্য`, bold: true },
+          '---',
+          ...(plist.length===0 ? [{text:'কোনো পণ্য নেই'}] : plist.slice(0,45).map((p,i)=>({text:`${i+1}. ${p.name} (${p.unit||'পিস'}) — বিক্রয় দর: ${formatCurrency(prodSell(p))}`})))
+        ];
+        downloadCanvasPdf(state.data.settings.businessName, 'পাইকারি রেট লিস্ট', lines, `Price-List-${todayStr()}.pdf`, a === 'share-pdf-pricelist');
+      }
+      else if (a === 'save-warranty') {
+        const f = document.getElementById('warranty-form'); if (!f) return;
+        const fd = new FormData(f);
+        const s = state.data.shops.find(x => x.id === fd.get('shopId'));
+        const p = state.data.products.find(x => x.id === fd.get('productId'));
+        const q = Math.max(1, toEnNum(fd.get('qty')));
+        if (!s || !p) { showToast('কাস্টমার ও পণ্য নির্বাচন করুন', 'error'); return; }
+        const deduct = Boolean(fd.get('deductStock'));
+        if (deduct) p.stock = Math.max(0, Number(p.stock || 0) - q);
+        state.data.warranties.unshift({ id: 'WR-' + Date.now().toString().slice(-4), date: todayStr(), shopId: s.id, shopName: s.shopName, productId: p.id, productName: p.name, qty: q, note: (fd.get('note')||'').trim(), deductStock: deduct, claimStatus: 'কোম্পানিতে বাকি' });
+        addAudit(`ওয়ারেন্টি বদল: ${s.shopName} — ${p.name} (${q}টি)`);
+        persistAndSync(); showToast('ওয়ারেন্টি রিপ্লেসমেন্ট সেভ হয়েছে!'); render();
+      }
+      else if (a === 'claim-warranty') {
+        const w = (state.data.warranties || []).find(x => x.id === btn.dataset.id);
+        if (w && w.claimStatus !== 'পাওয়া গেছে') {
+          w.claimStatus = 'পাওয়া গেছে';
+          const p = state.data.products.find(x => x.id === w.productId);
+          if (p) p.stock = Number(p.stock || 0) + Number(w.qty || 1);
+          addAudit(`ওয়ারেন্টি ক্লেইম সম্পন্ন: ${w.productName} (+${w.qty} স্টক)`);
+          persistAndSync(); showToast('কোম্পানি থেকে পাওয়া গেছে — স্টক আপডেট হয়েছে!'); render();
+        }
+      }
+      else if (a === 'reset-cashtally') {
+        state.cashNotes = { 1000: 0, 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0, 5: 0, 1: 0 };
+        render();
       }
       else if (a === 'pdf-col-item') {
         const c = state.data.collections.find(x=>x.id===btn.dataset.id);
@@ -2532,13 +2877,69 @@
       }
     });
 
-    document.addEventListener('change', (e) => {
+    document.addEventListener('change', async (e) => {
+      if (e.target.classList && e.target.classList.contains('catalog-group-sel')) {
+        const fid = e.target.dataset.form;
+        const form = document.getElementById(fid);
+        const itemSel = form && form.querySelector('.catalog-item-sel');
+        if (itemSel) itemSel.innerHTML = renderCatalogItemsOptions(e.target.value);
+        return;
+      }
+      if (e.target.classList && e.target.classList.contains('catalog-item-sel')) {
+        const val = e.target.value;
+        if (!val) return;
+        const fid = e.target.dataset.form;
+        const form = document.getElementById(fid);
+        if (form) {
+          const nm = form.querySelector('input[name="name"]');
+          const comp = form.querySelector('select[name="company"]');
+          const cat = form.querySelector('select[name="category"]');
+          const opt = e.target.selectedOptions && e.target.selectedOptions[0];
+          if (nm) nm.value = val;
+          if (comp) comp.value = 'এমইপি গ্রুপ';
+          if (cat && opt && opt.dataset.cat) cat.value = opt.dataset.cat;
+          const cost = form.querySelector('input[name="costPrice"]');
+          if (cost) cost.focus();
+          showToast(val + ' — নির্বাচিত হয়েছে, এবার দর ও স্টক লিখুন!');
+        }
+        return;
+      }
+      if (e.target.id === 'due-route-select') { state.dueRouteFilter = e.target.value || 'All'; const c = document.getElementById('due-list-container'); if (c) c.innerHTML = renderDueListHtml(); return; }
+      if (e.target.dataset && e.target.dataset.promiseShop) {
+        const s = state.data.shops.find(x => x.id === e.target.dataset.promiseShop);
+        if (s) { s.promiseDate = e.target.value || ''; persistAndSync(); showToast('তাগাদার তারিখ সেভ হয়েছে!'); }
+        return;
+      }
+      if (e.target.id === 'pricelist-comp-select') { state.priceListComp = e.target.value || 'All'; render(); return; }
+      if (e.target.id === 'pricelist-file-input') {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        try {
+          let rows = [];
+          if (/\.xlsx?$/i.test(f.name)) rows = await parseXlsxFile(await f.arrayBuffer());
+          else { const txt = await f.text(); const sep = txt.includes('\t') ? '\t' : ','; rows = txt.split(/\r?\n/).filter(l=>l.trim()).map(l=>parseCsvLine(l, sep)); }
+          importProductRows(rows);
+        } catch (_) { showToast('ফাইল পড়া যায়নি (.xlsx বা .csv দিন)', 'error'); }
+        e.target.value = '';
+        return;
+      }
+
       if (e.target.id === 'retail-opt-prod') { const opt = e.target.selectedOptions?.[0]; const nm = document.getElementById('retail-item-name'); const am = document.getElementById('retail-item-amt'); if (opt && opt.value && nm && am) { nm.value = opt.value; am.value = opt.dataset.price || ''; } }
       else if (e.target.id === 'memo-ret-prod') {
         const opt = e.target.options[e.target.selectedIndex];
         const pr = Number(opt?.dataset?.price || 0);
         const pe = document.getElementById('memo-ret-price'), te = document.getElementById('memo-ret-total'), qe = document.getElementById('memo-ret-qty');
         if (pe) pe.value = pr; if (te && qe) te.value = pr * Math.max(1, toEnNum(qe.value));
+      }
+      if (e.target.dataset && e.target.dataset.cashDenom) {
+        const d = Number(e.target.dataset.cashDenom);
+        state.cashNotes[d] = Math.max(0, toEnNum(e.target.value));
+        const tDay = todayStr();
+        const todayCol = state.data.collections.filter(c => c.date === tDay && c.txType !== 'Debit').reduce((s, c) => s + Number(c.amount || 0), 0) + state.data.orders.filter(o => o.date === tDay && o.saleType === 'retail').reduce((s, o) => s + Number(o.paid || 0), 0);
+        const todayExp = state.data.expenses.filter(e => e.date === tDay).reduce((s, e) => s + Number(e.amount || 0), 0);
+        const counted = [1000,500,200,100,50,20,10,5,1].reduce((s, dn) => s + dn * Number(state.cashNotes[dn] || 0), 0);
+        const cEl = document.getElementById('cash-counted-val'), dEl = document.getElementById('cash-diff-val');
+        if (cEl) cEl.textContent = formatCurrency(counted);
+        if (dEl) dEl.textContent = formatCurrency(counted - (todayCol - todayExp));
       }
       if (e.target.id === 'memo-ret-qty' || e.target.id === 'memo-ret-price') {
         const qe = document.getElementById('memo-ret-qty'), pe = document.getElementById('memo-ret-price'), te = document.getElementById('memo-ret-total');
