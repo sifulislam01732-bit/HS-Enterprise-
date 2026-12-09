@@ -246,6 +246,24 @@
       };
     }
 
+    function parseBackupPayload(rawText) {
+      let s = String(rawText || '').replace(/^\uFEFF/, '').trim();
+      if (!s) throw new Error('empty');
+      const fb = s.indexOf('{'), lb = s.lastIndexOf('}');
+      if (fb !== -1 && lb > fb) s = s.slice(fb, lb + 1);
+      let p = null;
+      try {
+        p = JSON.parse(s);
+      } catch (_) {
+        const cleaned = s.replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'");
+        p = JSON.parse(cleaned);
+      }
+      if (!p || typeof p !== 'object') throw new Error('invalid');
+      if (p.hs_enterprise && typeof p.hs_enterprise === 'object') p = p.hs_enterprise;
+      else if (p.data && typeof p.data === 'object' && (p.data.shops || p.data.products || p.data.orders)) p = p.data;
+      return normalizeData(p);
+    }
+
     function getSnapshots() {
       try {
         const s = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || '[]');
@@ -1574,7 +1592,12 @@
         const f = document.getElementById('settings-form'); if (!f) return; const fd = new FormData(f);
         state.data.settings.businessName = (fd.get('businessName')||'HS Enterprise').trim();
         state.data.settings.ownerPin = (fd.get('ownerPin')||'1234').trim();
-        state.data.settings.gdriveWebhookUrl = (fd.get('gdriveWebhookUrl')||'').trim();
+        const gdRaw = (fd.get('gdriveWebhookUrl')||'').trim();
+        if (gdRaw && gdRaw.includes('script.google.com') && gdRaw.endsWith('/dev')) {
+          showToast('সতর্কতা: /dev নয়, Deploy করা /exec লিংক দিন!', 'error');
+          return;
+        }
+        state.data.settings.gdriveWebhookUrl = gdRaw;
         state.data.settings.syncDbUrl = (fd.get('syncDbUrl')||'').trim();
         state.data.settings.smsWebhookUrl = (fd.get('smsWebhookUrl')||'').trim();
         state.data.settings.autoSendWebhook = Boolean(fd.get('autoSendWebhook'));
@@ -1660,7 +1683,19 @@
         if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})) navigator.share({files:[f],title:'HS Enterprise ব্যাকআপ'}).catch(()=>{});
         else smartDownload(new Blob([j],{type:'application/json'}),`hs-backup-${todayStr()}.json`,j);
       }
-      else if (a === 'copy-backup') { navigator.clipboard?.writeText(JSON.stringify(state.data,null,2)); showToast('ব্যাকআপ কপি হয়েছে!'); }
+      else if (a === 'copy-backup') {
+        const txt = JSON.stringify(state.data, null, 2);
+        let copied = false;
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.focus(); ta.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (_) {}
+        if (!copied && navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+        showToast('ব্যাকআপ কপি হয়েছে! (নোট বা হোয়াটসঅ্যাপে সেভ করে রাখতে পারেন)');
+      }
       else if (a === 'manual-snapshot') { createSnapshot('ম্যানুয়াল ব্যাকআপ'); showToast('নতুন স্ন্যাপশট সেভ হয়েছে!'); render(); }
       else if (a === 'restore-snapshot') {
         const sn = getSnapshots().find(x => x.id === btn.dataset.id);
@@ -1674,14 +1709,14 @@
       }
       else if (a === 'restore-text') {
         const ta = document.getElementById('restore-json-text');
-        if (ta && ta.value.trim()) {
-          try {
-            const p = JSON.parse(ta.value.trim());
-            if (!p || typeof p !== 'object') throw new Error('bad');
-            createSnapshot('রিস্টোরের আগের অটো-ব্যাকআপ');
-            state.data = normalizeData(p);
-            persistAndSync(); showToast(`রিস্টোর সফল! (${state.data.shops.length} কাস্টমার, ${state.data.products.length} পণ্য)`); render();
-          } catch(_){ showToast('ভুল ব্যাকআপ টেক্সট','error'); }
+        if (!ta || !ta.value.trim()) { showToast('আগে ব্যাকআপ টেক্সট পেস্ট করুন', 'error'); return; }
+        try {
+          const restored = parseBackupPayload(ta.value);
+          createSnapshot('রিস্টোরের আগের অটো-ব্যাকআপ');
+          state.data = restored;
+          persistAndSync(); showToast(`রিস্টোর সফল! (${state.data.shops.length} কাস্টমার, ${state.data.products.length} পণ্য)`); render();
+        } catch (_) {
+          showToast('ব্যাকআপ টেক্সট অসম্পূর্ণ বা ভুল—পুরো { ... } টেক্সট পেস্ট করুন', 'error');
         }
       }
     });
@@ -1772,12 +1807,11 @@
       else if (e.target.id === 'restore-json-input' && e.target.files?.[0]) {
         const r = new FileReader(); r.onload = () => {
           try {
-            const p = JSON.parse(r.result);
-            if (!p || typeof p !== 'object') throw new Error('bad');
+            const restored = parseBackupPayload(r.result);
             createSnapshot('ফাইল রিস্টোরের আগের অটো-ব্যাকআপ');
-            state.data = normalizeData(p);
+            state.data = restored;
             persistAndSync(); showToast(`ফাইল রিস্টোর সফল! (${state.data.shops.length} কাস্টমার, ${state.data.products.length} পণ্য)`); render();
-          } catch(_){ showToast('ভুল ফাইল','error'); }
+          } catch (_) { showToast('ভুল ব্যাকআপ ফাইল—সঠিক .json ফাইল দিন', 'error'); }
         }; r.readAsText(e.target.files[0]);
       }
     });
