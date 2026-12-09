@@ -616,35 +616,57 @@
       return raw.startsWith('https://') ? `${raw}/hs_enterprise.json` : '';
     }
 
-    async function pushToCloud(silent = false) {
+    function syncUnsavedSettingsUrls() {
+      const f = document.getElementById('settings-form');
+      if (!f) return;
+      const gdIn = f.querySelector('input[name="gdriveWebhookUrl"]');
+      const fbIn = f.querySelector('input[name="syncDbUrl"]');
+      if (gdIn && gdIn.value.trim()) state.data.settings.gdriveWebhookUrl = gdIn.value.trim();
+      if (fbIn && fbIn.value.trim()) state.data.settings.syncDbUrl = fbIn.value.trim();
+    }
+
+    async function pushToCloud(silent = false, target = 'both') {
+      if (!silent) syncUnsavedSettingsUrls();
       const url = getFirebaseEndpoint();
       const gdUrl = (state.data.settings.gdriveWebhookUrl || '').trim();
-      if (!url && !gdUrl) return;
+      if (target === 'drive' && (!gdUrl || !gdUrl.startsWith('https://'))) {
+        if (!silent) showToast('আগে Google Drive অটো-ব্যাকআপ লিংক (/exec) বসিয়ে দিন!', 'error');
+        return;
+      }
+      if (target === 'cloud' && !url) {
+        if (!silent) showToast('আগে ফায়ারবেজ ডাটাবেজ লিংক বসিয়ে দিন!', 'error');
+        return;
+      }
+      if (!url && !gdUrl) {
+        if (!silent) showToast('আগে Google Drive বা Firebase লিংক দিন!', 'error');
+        return;
+      }
       if (!navigator.onLine) {
         state.pendingSync = true;
         try { localStorage.setItem('hs_pending_sync', '1'); } catch (_) {}
-        if (!silent) showToast('অফলাইন—ইন্টারনেট এলেই ড্রাইভ ও ক্লাউডে অটো সেভ হবে!', 'info');
+        if (!silent) { showToast('অফলাইন—ইন্টারনেট এলেই ড্রাইভ ও ক্লাউডে অটো সেভ হবে!', 'info'); render(); }
         return;
       }
+      if (!silent) showToast('Google Drive-এ ব্যাকআপ পাঠানো হচ্ছে...', 'info');
       try {
         const payload = JSON.stringify(state.data);
-        if (url) {
+        if (url && (target === 'both' || target === 'cloud')) {
           const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload });
           if (!res.ok) throw new Error('HTTP');
           state.data.settings.lastCloudSync = new Date().toLocaleString('bn-BD');
         }
-        if (gdUrl && gdUrl.startsWith('https://')) {
+        if (gdUrl && gdUrl.startsWith('https://') && (target === 'both' || target === 'drive')) {
           await fetch(gdUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload });
           state.data.settings.lastDriveSync = new Date().toLocaleString('bn-BD');
         }
         saveData(state.data);
         state.pendingSync = false;
         try { localStorage.setItem('hs_pending_sync', '0'); } catch (_) {}
-        if (!silent) showToast('Google Drive ও ক্লাউড ব্যাকআপ সম্পন্ন!');
+        if (!silent) { showToast('Google Drive ও ক্লাউড ব্যাকআপ সম্পন্ন ✓'); render(); }
       } catch (_) {
         state.pendingSync = true;
         try { localStorage.setItem('hs_pending_sync', '1'); } catch (_) {}
-        if (!silent) showToast('সিঙ্ক ব্যর্থ—পরে অটো চেষ্টা হবে', 'info');
+        if (!silent) { showToast('সিঙ্ক ব্যর্থ—ইন্টারনেট বা লিংক যাচাই করুন', 'error'); render(); }
       }
     }
 
@@ -2582,10 +2604,10 @@
       else if (a === 'open-statement') { state.statementShopId = btn.dataset.id; render(); }
       else if (a === 'close-statement') { state.statementShopId = null; render(); }
       else if (a === 'print-now') window.print();
-      else if (a === 'cloud-push') pushToCloud(false);
-      else if (a === 'cloud-pull') pullFromCloud(false);
-      else if (a === 'drive-push') pushToCloud(false);
-      else if (a === 'drive-pull') pullFromDrive(false);
+      else if (a === 'cloud-push') pushToCloud(false, 'cloud');
+      else if (a === 'cloud-pull') { syncUnsavedSettingsUrls(); pullFromCloud(false); }
+      else if (a === 'drive-push') pushToCloud(false, 'drive');
+      else if (a === 'drive-pull') { syncUnsavedSettingsUrls(); pullFromDrive(false); }
       else if (a === 'pdf-memo' || a === 'share-pdf-memo') {
         const ord = state.data.orders.find(o=>o.id===btn.dataset.id);
         if (ord) {
@@ -2799,9 +2821,19 @@
       else if (a === 'share-gdrive') {
         state.data.settings.lastLocalBackup = new Date().toLocaleString('bn-BD');
         saveData(state.data);
-        const j=JSON.stringify(state.data,null,2), f=new File([j],`hs-backup-${todayStr()}.json`,{type:'application/json'});
-        if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})) navigator.share({files:[f],title:'HS Enterprise ব্যাকআপ'}).catch(()=>{});
-        else smartDownload(new Blob([j],{type:'application/json'}),`hs-backup-${todayStr()}.json`,j);
+        const j=JSON.stringify(state.data,null,2);
+        let shared = false;
+        try {
+          const f=new File([j],`hs-backup-${todayStr()}.json`,{type:'application/json'});
+          if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})) {
+            shared = true;
+            navigator.share({files:[f],title:'HS Enterprise ব্যাকআপ'}).catch(()=>{
+              smartDownload(new Blob([j],{type:'application/json'}),`hs-backup-${todayStr()}.json`,j);
+            });
+          }
+        } catch(_) {}
+        if (!shared) smartDownload(new Blob([j],{type:'application/json'}),`hs-backup-${todayStr()}.json`,j);
+        render();
       }
       else if (a === 'copy-backup') {
         const txt = JSON.stringify(state.data, null, 2);
