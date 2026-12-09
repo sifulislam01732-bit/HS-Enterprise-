@@ -412,9 +412,9 @@
         phone: '',
         address: '',
         ownerPin: '1234',
-        syncDbUrl: '',
+        syncDbUrl: 'https://h-s-enterprise-469b0-default-rtdb.asia-southeast1.firebasedatabase.app',
         srAppUrl: '',
-        gdriveWebhookUrl: '',
+        gdriveWebhookUrl: 'https://script.google.com/macros/s/AKfycbxYpM_W5b1oU719efHCQT4ZZa0XwiMTN80DKvkpZKf3_ccT6WW4auUOobT5huO3VgQJ/exec',
         smsWebhookUrl: '',
         autoSendWebhook: false,
         lastCloudSync: '',
@@ -448,7 +448,13 @@
       return {
         ...JSON.parse(JSON.stringify(EMPTY_DATA)),
         ...d,
-        settings: { ...EMPTY_DATA.settings, ...(d.settings || {}), ownerPin: (d.settings && d.settings.ownerPin) || '1234' },
+        settings: {
+          ...EMPTY_DATA.settings,
+          ...(d.settings || {}),
+          ownerPin: (d.settings && d.settings.ownerPin) || '1234',
+          gdriveWebhookUrl: ((d.settings && d.settings.gdriveWebhookUrl) || '').trim() || EMPTY_DATA.settings.gdriveWebhookUrl,
+          syncDbUrl: ((d.settings && d.settings.syncDbUrl) || '').trim() || EMPTY_DATA.settings.syncDbUrl
+        },
         companies: Array.isArray(d.companies) && d.companies.length ? d.companies : [...DEFAULT_COMPANIES],
         shops: Array.isArray(d.shops) ? d.shops : (Array.isArray(d.dealers) ? d.dealers : []),
         products: Array.isArray(d.products) ? d.products : [],
@@ -714,8 +720,16 @@
       } catch (_) { if (!silent) showToast('ইন্টারনেট বা লিংক পরীক্ষা করুন', 'error'); }
     }
 
-    function persistAndSync() { saveData(state.data); pushToCloud(true); }
-    window.addEventListener('online', () => { if (state.pendingSync) pushToCloud(false); });
+    let autoSyncTimer = null;
+    function persistAndSync() {
+      saveData(state.data);
+      clearTimeout(autoSyncTimer);
+      autoSyncTimer = setTimeout(() => { pushToCloud(true, 'both'); }, 1200);
+    }
+    window.addEventListener('online', () => { if (state.pendingSync) pushToCloud(false, 'both'); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && state.data) { saveData(state.data); pushToCloud(true, 'both'); }
+    });
 
     function uint8ToBase64(bytes) {
       let bin = '';
