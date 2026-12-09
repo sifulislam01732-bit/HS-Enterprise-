@@ -1281,7 +1281,7 @@
     function renderCustomerListHtml() {
       const q = state.searchQuery.toLowerCase().trim();
       const list = state.data.shops.filter(s => !q || s.shopName.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.phone.includes(q) || s.id.toLowerCase().includes(q));
-      return list.length === 0 ? `<p class="empty-state">কোনো কাস্টমার পাওয়া যায়নি।</p>` : list.map(s => `<div class="list-row"><div><strong>${escapeHtml(s.shopName)}</strong> (${escapeHtml(s.id)})<div class="page-sub">${escapeHtml(s.name)} • ${escapeHtml(s.phone)} • ${escapeHtml(s.address||'')}</div></div><div style="display:flex;align-items:center;gap:6px"><span class="badge ${s.due>0?'badge-rose':'badge-green'}">বকেয়া: ${formatCurrency(s.due)}</span><button data-action="open-statement" data-id="${s.id}" class="btn btn-light btn-sm">ইতিহাস</button><button data-action="edit-shop" data-id="${s.id}" class="btn btn-light btn-sm">এডিট</button><button data-action="delete-shop" data-id="${s.id}" class="btn btn-rose btn-sm">মুছুন</button></div></div>`).join('');
+      return list.length === 0 ? `<p class="empty-state">কোনো কাস্টমার পাওয়া যায়নি।</p>` : list.map(s => `<div class="list-row"><div><strong>${escapeHtml(s.shopName)}</strong> (${escapeHtml(s.id)})<div class="page-sub">${escapeHtml(s.name)} • ${escapeHtml(s.phone)} • ${escapeHtml(s.address||'')}</div></div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="badge ${s.due>0?'badge-rose':'badge-green'}">বকেয়া: ${formatCurrency(s.due)}</span><button type="button" data-action="open-statement" data-id="${escapeHtml(String(s.id))}" class="btn btn-light btn-sm">ইতিহাস</button><button type="button" data-action="edit-shop" data-id="${escapeHtml(String(s.id))}" class="btn btn-light btn-sm">এডিট</button><button type="button" data-action="delete-shop" data-id="${escapeHtml(String(s.id))}" class="btn btn-rose btn-sm">মুছুন</button></div></div>`).join('');
     }
 
     function renderDueListHtml() {
@@ -1795,6 +1795,18 @@
               ${sh.id ? `<button type="button" data-action="delete-shop" data-id="${escapeHtml(sh.id)}" class="btn btn-rose">মুছে ফেলুন</button>` : ''}
             </div>
           </div></form></div>`;
+        } else if (type === 'confirm-delete-shop') {
+          const sh = payload;
+          if (sh) {
+            html += `<div class="modal-backdrop"><div class="modal-box" style="max-width:380px"><div class="modal-head" style="background:#be123c"><span>দোকানদার মুছে ফেলুন</span><button type="button" data-action="close-modal" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
+              <div style="font-size:14px;font-weight:700">"${escapeHtml(sh.shopName)}" দোকানদারটি কি স্থায়ীভাবে মুছে ফেলতে চান?</div>
+              ${Number(sh.due||0)>0 ? `<div style="background:#fff1f2;border:1px solid #fecdd3;color:#be123c;padding:8px 10px;border-radius:8px;font-size:12px">সতর্কতা: এই দোকানের বর্তমান বকেয়া <strong>${formatCurrency(sh.due)}</strong> রয়েছে!</div>` : ''}
+              <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+                <button type="button" data-action="close-modal" class="btn btn-light">বাতিল</button>
+                <button type="button" data-action="confirm-delete-shop-btn" data-id="${escapeHtml(String(sh.id))}" class="btn btn-rose">হ্যাঁ, মুছে ফেলুন</button>
+              </div>
+            </div></div></div>`;
+          }
         } else if (type === 'sr') {
           const s = payload || { id: '', name: '', phone: '', route: '', pin: '1234', target: 200000, commissionPct: 2, baseSalary: 0 };
           html += `<div class="modal-backdrop"><form id="crud-sr-form" novalidate class="modal-box"><div class="modal-head"><span>${s.id?'এসআর সম্পাদনা':'নতুন এসআর যোগ'}</span><button type="button" data-action="close-modal" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
@@ -2390,17 +2402,19 @@
       else if (a === 'save-inline-cus') saveCustomerFromForm('inline-customer-form');
       else if (a === 'save-shop-btn') saveCustomerFromForm('crud-shop-form');
       else if (a === 'edit-shop') {
-        const sh = state.data.shops.find(x => x.id === el.dataset.id);
+        const sh = state.data.shops.find(x => String(x.id) === String(btn.dataset.id));
         if (sh) { state.modal = { type: 'shop', payload: sh }; render(); }
+        else showToast('দোকানদার খুঁজে পাওয়া যায়নি', 'error');
       }
       else if (a === 'delete-shop') {
-        const sh = state.data.shops.find(x => x.id === el.dataset.id);
-        if (!sh) return;
-        const msg = Number(sh.due || 0) > 0
-          ? `"${sh.shopName}" এর ${formatCurrency(sh.due)} বকেয়া আছে! তবুও কি মুছে ফেলতে চান?`
-          : `"${sh.shopName}" দোকানদারটি স্থায়ীভাবে মুছে ফেলতে চান?`;
-        if (!confirm(msg)) return;
-        state.data.shops = state.data.shops.filter(x => x.id !== sh.id);
+        const sh = state.data.shops.find(x => String(x.id) === String(btn.dataset.id));
+        if (sh) { state.modal = { type: 'confirm-delete-shop', payload: sh }; render(); }
+        else showToast('দোকানদার খুঁজে পাওয়া যায়নি', 'error');
+      }
+      else if (a === 'confirm-delete-shop-btn') {
+        const sh = state.data.shops.find(x => String(x.id) === String(btn.dataset.id));
+        if (!sh) { state.modal = null; render(); return; }
+        state.data.shops = state.data.shops.filter(x => String(x.id) !== String(sh.id));
         addAudit(`দোকানদার মুছে ফেলা: ${sh.shopName}`);
         state.modal = null; persistAndSync(); showToast('দোকানদার মুছে ফেলা হয়েছে!'); render();
       }
