@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#065f46" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
   <title>HS Enterprise — ডিলার ও অ্যাডমিন প্যানেল</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -678,6 +679,7 @@
     }
 
     async function pullFromDrive(silent = false) {
+      if (!navigator.onLine) { if (!silent) showToast('আপনি এখন অফলাইনে আছেন—নেট এলে রিস্টোর করুন', 'info'); return; }
       const gdUrl = (state.data.settings.gdriveWebhookUrl || '').trim();
       if (!gdUrl || !gdUrl.startsWith('https://')) { if (!silent) showToast('আগে সেটিংসে Google Drive লিংক দিন', 'error'); return; }
       try {
@@ -702,6 +704,7 @@
     }
 
     async function pullFromCloud(silent = false) {
+      if (!navigator.onLine) { if (!silent) showToast('আপনি এখন অফলাইনে আছেন', 'info'); return; }
       const url = getFirebaseEndpoint();
       if (!url) { if (!silent) showToast('আগে সেটিংসে Firebase লিংক দিন', 'error'); return; }
       try {
@@ -727,7 +730,11 @@
       clearTimeout(autoSyncTimer);
       autoSyncTimer = setTimeout(() => { pushToCloud(true, 'both'); }, 1200);
     }
-    window.addEventListener('online', () => { if (state.pendingSync) pushToCloud(false, 'both'); });
+    window.addEventListener('online', () => { render(); if (state.pendingSync) pushToCloud(false, 'both'); });
+    window.addEventListener('offline', () => { showToast('অফলাইন মোড চালু—নেট ছাড়াই সব হিসাব করতে পারবেন!', 'info'); render(); });
+    if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol || '')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && state.data) { saveData(state.data); pushToCloud(true, 'both'); }
     });
@@ -1655,7 +1662,7 @@
         <div class="card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:${state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? '#fffbeb' : '#f0fdf4') : '#fff1f2'};border-color:${state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? '#fcd34d' : '#86efac') : '#fecdd3'}">
           <div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:${state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? '#92400e' : '#065f46') : '#9f1239'}">
             ${ico('shield')}
-            <span>${state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? 'অফলাইন: ইন্টারনেট এলেই Google Drive-এ অটো সেভ হবে' : `Google Drive অটো-সেভ চালু ✓ (শেষ: ${escapeHtml(state.data.settings.lastDriveSync || 'সক্রিয়')})`) : 'Google Drive অটো-ব্যাকআপ লিংক এখনো সেট করা হয়নি'}</span>
+            <span>${!navigator.onLine ? 'অফলাইন মোড চালু ✓ (সব হিসাব ফোনে সেভ হচ্ছে, নেট এলেই Drive-এ যাবে)' : (state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? 'অপেক্ষমাণ: ইন্টারনেট এলেই Google Drive-এ অটো সেভ হবে' : `Google Drive অটো-সেভ চালু ✓ (শেষ: ${escapeHtml(state.data.settings.lastDriveSync || 'সক্রিয়')})`) : 'Google Drive অটো-ব্যাকআপ লিংক এখনো সেট করা হয়নি')}</span>
           </div>
           ${state.data.settings.gdriveWebhookUrl ? `<button type="button" data-action="drive-push" class="btn btn-green btn-sm">Sync</button>` : `<button type="button" data-action="set-tab" data-tab="settings" class="btn btn-dark btn-sm">সেটআপ করুন</button>`}
         </div>
