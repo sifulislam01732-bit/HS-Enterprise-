@@ -585,6 +585,7 @@
       lastSmsText: '',
       lastSmsPhone: '',
       lastSmsDate: todayStr(),
+      purchaseImportPreview: null,
       pendingSync: (() => { try { return localStorage.getItem('hs_pending_sync') === '1'; } catch (_) { return false; } })()
     };
 
@@ -1140,6 +1141,99 @@
       state.modal = null; persistAndSync(); showToast('কাস্টমার সংরক্ষণ হয়েছে!'); f.reset(); render();
     }
 
+    async function extractPdfTextLines(buf) {
+      const bytes = new Uint8Array(buf);
+      const rawStr = new TextDecoder('latin1').format(bytes);
+      const chunks = [rawStr];
+      if (typeof DecompressionStream !== 'undefined') {
+        const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+        let m;
+        while ((m = streamRe.exec(rawStr)) !== null) {
+          const sliceStr = m[1];
+          const u8 = new Uint8Array(sliceStr.length);
+          for (let i = 0; i < sliceStr.length; i++) u8[i] = sliceStr.charCodeAt(i) & 0xff;
+          for (const fmt of ['deflate', 'deflate-raw']) {
+            try {
+              const ds = new DecompressionStream(fmt);
+              const writer = ds.writable.getWriter();
+              writer.write(u8); writer.close();
+              const out = await new Response(ds.readable).arrayBuffer();
+              chunks.push(new TextDecoder('latin1').format(new Uint8Array(out)));
+              break;
+            } catch (_) {}
+          }
+        }
+      }
+      const lines = [];
+      for (const ch of chunks) {
+        const tjRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g;
+        let tm; let cur = [];
+        while ((tm = tjRe.exec(ch)) !== null) {
+          const txt = tm[1].replace(/\\([()\\])/g, '$1').trim();
+          if (txt) cur.push(txt);
+        }
+        if (cur.length) lines.push(...cur.join(' ').split(/\r?\n/));
+        const arrRe = /\[((?:[^\[\]]|\([^)]*\))*)\]\s*TJ/g;
+        let am;
+        while ((am = arrRe.exec(ch)) !== null) {
+          const parts = [];
+          const pRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
+          let pm;
+          while ((pm = pRe.exec(am[1])) !== null) parts.push(pm[1].replace(/\\([()\\])/g, '$1'));
+          const joined = parts.join('').trim();
+          if (joined) lines.push(joined);
+        }
+      }
+      if (lines.length === 0) {
+        return rawStr.split(/\r?\n/).map(x => x.replace(/[^\x20-\x7E\u0980-\u09FF]/g, ' ').trim()).filter(Boolean);
+      }
+      return lines;
+    }
+
+    function parsePurchaseImportRows(rows, fallbackCompany) {
+      const items = [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = Array.isArray(rows[i]) ? rows[i].map(x => String(x || '').trim()) : [String(rows[i] || '').trim()];
+        const joined = r.join(' ').trim();
+        if (!joined) continue;
+        const low = joined.toLowerCase();
+        if (i === 0 && (low.includes('product') || low.includes('পণ্য') || low.includes('qty') || low.includes('পরিমাণ') || low.includes('rate'))) continue;
+        if (low.includes('total') && !/\d/.test(r[0] || '')) continue;
+
+        let name = '', qty = 0, buyRate = 0, sellRate = 0, company = fallbackCompany || DEFAULT_COMPANIES[0];
+        if (r.length >= 3) {
+          let cols = [...r];
+          if (/^\d+$/.test(cols[0]) && cols.length >= 4) cols = cols.slice(1);
+          if (cols.length >= 5 && isNaN(toEnNum(cols[1])) && !isNaN(toEnNum(cols[2]))) {
+            company = resolveCompany(cols[0] || fallbackCompany);
+            name = cols[1];
+            qty = toEnNum(cols[2]);
+            buyRate = toEnNum(cols[3]);
+            sellRate = toEnNum(cols[4]);
+          } else {
+            name = cols[0];
+            qty = toEnNum(cols[1]);
+            buyRate = toEnNum(cols[2]);
+            sellRate = toEnNum(cols[3] || 0);
+          }
+        } else {
+          const m = joined.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s+(?:pcs|pc|box|coil|পিস|বক্স)?\s*(\d+(?:\.\d+)?)(?:\s+(\d+(?:\.\d+)?))?$/i);
+          if (m) {
+            name = m[1].replace(/^\d+[.)\s]+/, '').trim();
+            qty = Number(m[2]);
+            buyRate = Number(m[3]);
+            const fourth = Number(m[4] || 0);
+            if (fourth > 0 && Math.abs(fourth - qty * buyRate) > 1 && fourth > buyRate) sellRate = fourth;
+          }
+        }
+        if (name && qty > 0) {
+          if (!sellRate && buyRate > 0) sellRate = Math.round(buyRate * 1.12);
+          items.push({ company, name, qty, buyRate, sellRate, total: Math.round(qty * buyRate) });
+        }
+      }
+      return items;
+    }
+
     function parseCsvLine(line, sep = ',') {
       const out = []; let cur = '', inQ = false;
       for (let i = 0; i < line.length; i++) {
@@ -1563,7 +1657,7 @@
             ${ico('shield')}
             <span>${state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? 'অফলাইন: ইন্টারনেট এলেই Google Drive-এ অটো সেভ হবে' : `Google Drive অটো-সেভ চালু ✓ (শেষ: ${escapeHtml(state.data.settings.lastDriveSync || 'সক্রিয়')})`) : 'Google Drive অটো-ব্যাকআপ লিংক এখনো সেট করা হয়নি'}</span>
           </div>
-          ${state.data.settings.gdriveWebhookUrl ? `<button type="button" data-action="drive-push" class="btn btn-green btn-sm">এখনই Drive সেভ</button>` : `<button type="button" data-action="set-tab" data-tab="settings" class="btn btn-dark btn-sm">সেটআপ করুন</button>`}
+          ${state.data.settings.gdriveWebhookUrl ? `<button type="button" data-action="drive-push" class="btn btn-green btn-sm">Sync</button>` : `<button type="button" data-action="set-tab" data-tab="settings" class="btn btn-dark btn-sm">সেটআপ করুন</button>`}
         </div>
 
         ${(() => {
@@ -2151,8 +2245,41 @@
       else if (state.tab === 'other') {
         const purList = state.data.purchases || [];
         const totalPur = purList.reduce((s, x) => s + Number(x.totalCost || 0), 0);
+        const pip = state.purchaseImportPreview;
+        const pipTotal = pip ? pip.items.reduce((sm, it) => sm + Number(it.qty || 0) * Number(it.buyRate || 0), 0) : 0;
         body = `
           <div class="page-header"><div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">৯। কোম্পানি ক্রয়, মহাজন বাকি ও খরচ</h2></div><div style="display:flex;gap:6px"><button data-action="open-modal" data-type="company" class="btn btn-dark btn-sm">+ নতুন কোম্পানি</button><button data-action="open-modal" data-type="product" data-company="অন্যান্য মালামাল" class="btn btn-green btn-sm">+ পণ্য</button></div></div>
+          <div class="card" style="background:#eef2ff;border-color:#c7d2fe;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+              <strong style="color:#3730a3">চালান / লেজার (PDF বা Excel) আপলোড → অটো স্টক ও ক্রয় এন্ট্রি</strong>
+              <button type="button" data-action="download-sample-purchase-csv" class="btn btn-light btn-sm">নমুনা চালান (CSV)</button>
+            </div>
+            <div class="page-sub">মাসের শুরুতে একসাথে আসা মালের <strong>.pdf</strong>, <strong>.xlsx</strong> বা <strong>.csv</strong> ফাইল দিলে সব পণ্য অটো স্টকে ও কোম্পানি ক্রয়ে যোগ হয়ে যাবে। (কলাম: পণ্যের নাম | পরিমাণ | কেনা রেট | বিক্রয় রেট)</div>
+            <div class="form-grid-3">
+              <div class="field"><label>কোম্পানি</label><select id="pur-import-comp" class="input">${state.data.companies.map(c=>`<option value="${escapeHtml(c)}" ${pip && pip.company===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}</select></div>
+              <div class="field"><label>তারিখ</label><input id="pur-import-date" type="date" value="${pip ? escapeHtml(pip.date) : todayStr()}" class="input" /></div>
+              <div class="field"><label>চালান নং / বিবরণ</label><input id="pur-import-note" value="${pip ? escapeHtml(pip.note || '') : ''}" placeholder="যেমন: চালান-০১" class="input" /></div>
+            </div>
+            <input id="purchase-ledger-file-input" type="file" accept=".pdf,.xlsx,.xls,.csv,.txt" class="input" />
+            ${pip && pip.items.length > 0 ? `
+              <div class="card-flush" style="background:#fff">
+                <div class="card-head"><span>সনাক্তকৃত পণ্য (${pip.items.length}টি)</span><strong style="color:#15803d">মোট: ${formatCurrency(pipTotal)}</strong></div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>পণ্যের নাম</th><th style="text-align:right">পরিমাণ</th><th style="text-align:right">কেনা রেট</th><th style="text-align:right">বিক্রয় রেট</th><th></th></tr></thead>
+                    <tbody>
+                      ${pip.items.map((it, idx) => `<tr><td><strong>${escapeHtml(it.name)}</strong></td><td style="text-align:right">${it.qty}</td><td style="text-align:right">${formatCurrency(it.buyRate)}</td><td style="text-align:right">${formatCurrency(it.sellRate)}</td><td><button type="button" data-action="remove-pur-import-row" data-idx="${idx}" class="btn btn-rose btn-sm">×</button></td></tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
+                <div style="padding:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <input id="pur-import-paid" type="number" value="0" placeholder="নগদ পরিশোধ (৳)" class="input" style="max-width:160px" />
+                  <button type="button" data-action="confirm-purchase-import" class="btn btn-green" style="flex:1">সব পণ্য অটো স্টক ও ক্রয়ে যোগ করুন</button>
+                  <button type="button" data-action="cancel-purchase-import" class="btn btn-light">বাতিল</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
           <div class="grid-2">
             <form id="company-purchase-form" novalidate class="card" style="display:flex;flex-direction:column;gap:8px">
               <strong>কোম্পানি থেকে কত টাকার মাল আসলো (হিসাব)</strong>
@@ -2456,6 +2583,70 @@
       }
       else if (a === 'save-prod-btn') saveProductFromForm('crud-product-form');
       else if (a === 'save-inline-prod') saveProductFromForm('inline-product-form');
+      else if (a === 'download-sample-purchase-csv') {
+        const csv = '\uFEFFপণ্যের নাম,পরিমাণ,কেনা রেট,বিক্রয় রেট\n12W LED Bulb,50,120,145\n2 Pin Plug,100,25,35\n';
+        smartDownload(new Blob([csv], { type: 'text/csv' }), 'hs-purchase-challan-sample.csv', csv);
+      }
+      else if (a === 'remove-pur-import-row') {
+        const idx = Number(btn.dataset.idx);
+        if (state.purchaseImportPreview && Array.isArray(state.purchaseImportPreview.items)) {
+          state.purchaseImportPreview.items.splice(idx, 1);
+          if (state.purchaseImportPreview.items.length === 0) state.purchaseImportPreview = null;
+          render();
+        }
+      }
+      else if (a === 'cancel-purchase-import') {
+        state.purchaseImportPreview = null;
+        render();
+      }
+      else if (a === 'confirm-purchase-import') {
+        const pip = state.purchaseImportPreview;
+        if (!pip || !pip.items || pip.items.length === 0) { showToast('আগে PDF বা Excel ফাইল আপলোড করুন', 'error'); return; }
+        const compEl = document.getElementById('pur-import-comp');
+        const dateEl = document.getElementById('pur-import-date');
+        const noteEl = document.getElementById('pur-import-note');
+        const paidEl = document.getElementById('pur-import-paid');
+        const comp = (compEl && compEl.value) || pip.company || DEFAULT_COMPANIES[0];
+        const dt = (dateEl && dateEl.value) || pip.date || todayStr();
+        const note = ((noteEl && noteEl.value) || pip.note || '').trim();
+        const paid = toEnNum(paidEl ? paidEl.value : 0);
+        let addedCount = 0, updatedCount = 0, totalCost = 0;
+        for (const it of pip.items) {
+          const itemComp = it.company || comp;
+          const q = Number(it.qty || 0);
+          const br = Number(it.buyRate || 0);
+          const sr = Number(it.sellRate || 0) || (br > 0 ? Math.round(br * 1.12) : 0);
+          totalCost += q * br;
+          const ex = state.data.products.find(p => p.name.trim().toLowerCase() === it.name.trim().toLowerCase());
+          if (ex) {
+            ex.stock = Number(ex.stock || 0) + q;
+            if (br > 0) { ex.costPrice = br; ex.tpRate = br; }
+            if (sr > 0) { ex.sellRate = sr; ex.price = sr; }
+            updatedCount++;
+          } else {
+            state.data.products.unshift({
+              id: 'PRD-' + Date.now().toString().slice(-4) + Math.floor(Math.random() * 90 + 10),
+              company: itemComp, category: 'অন্যান্য', name: it.name.trim(), sku: '',
+              costPrice: br, tpRate: br, sellRate: sr, price: sr,
+              stock: q, minStock: 10, unit: 'পিস'
+            });
+            addedCount++;
+          }
+        }
+        state.data.purchases.unshift({
+          id: 'ক্রয়-' + Date.now().toString().slice(-4),
+          date: dt,
+          company: comp,
+          totalCost: Math.round(totalCost),
+          paidAmount: paid,
+          note: (note ? note + ' • ' : '') + `অটো ফাইল এন্ট্রি (${pip.items.length}টি পণ্য)`
+        });
+        addAudit(`চালান অটো এন্ট্রি (${comp}): নতুন ${addedCount}টি, আপডেট ${updatedCount}টি`);
+        state.purchaseImportPreview = null;
+        persistAndSync();
+        showToast(`সফল! ${addedCount}টি নতুন পণ্য ও ${updatedCount}টি স্টক আপডেট হয়েছে ✓`);
+        render();
+      }
       else if (a === 'download-sample-csv') {
         const csv = '\uFEFFকোম্পানি,পণ্যের নাম,একক,কেনা রেট,বিক্রয় রেট,স্টক\n';
         smartDownload(new Blob([csv], { type: 'text/csv' }), 'hs-product-template.csv', csv);
@@ -2971,6 +3162,40 @@
         return;
       }
       if (e.target.id === 'pricelist-comp-select') { state.priceListComp = e.target.value || 'All'; render(); return; }
+      if (e.target.id === 'purchase-ledger-file-input') {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        const compEl = document.getElementById('pur-import-comp');
+        const dateEl = document.getElementById('pur-import-date');
+        const noteEl = document.getElementById('pur-import-note');
+        const comp = (compEl && compEl.value) || DEFAULT_COMPANIES[0];
+        const dt = (dateEl && dateEl.value) || todayStr();
+        const note = ((noteEl && noteEl.value) || f.name).trim();
+        try {
+          let rows = [];
+          if (/\.pdf$/i.test(f.name)) {
+            const pdfLines = await extractPdfTextLines(await f.arrayBuffer());
+            rows = pdfLines.map(l => [l]);
+          } else if (/\.xlsx?$/i.test(f.name)) {
+            rows = await parseXlsxFile(await f.arrayBuffer());
+          } else {
+            const txt = await f.text();
+            const sep = txt.includes('\t') ? '\t' : ',';
+            rows = txt.split(/\r?\n/).filter(l => l.trim()).map(l => parseCsvLine(l, sep));
+          }
+          const items = parsePurchaseImportRows(rows, comp);
+          if (items.length === 0) {
+            showToast('ফাইলে কোনো পণ্যের সারি পাওয়া যায়নি—নমুনা CSV দেখে ফরম্যাট মেলান', 'error');
+          } else {
+            state.purchaseImportPreview = { company: comp, date: dt, note, items };
+            showToast(`${items.length}টি পণ্য সনাক্ত হয়েছে—নিচে দেখে সেভ করুন!`);
+            render();
+          }
+        } catch (_) {
+          showToast('ফাইল পড়া যায়নি (.pdf, .xlsx বা .csv দিন)', 'error');
+        }
+        e.target.value = '';
+        return;
+      }
       if (e.target.id === 'pricelist-file-input') {
         const f = e.target.files && e.target.files[0]; if (!f) return;
         try {
