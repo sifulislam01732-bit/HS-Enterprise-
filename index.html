@@ -2,10 +2,11 @@
 <html lang="bn">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#065f46" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="manifest" href="./manifest.json" />
   <title>HS Enterprise — ডিলার ও অ্যাডমিন প্যানেল</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -513,6 +514,7 @@
         });
         if (snaps.length > 5) snaps.length = 5;
         localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snaps));
+        if (typeof vaultSnap === 'function' && reason !== 'দৈনিক অটো-ব্যাকআপ') vaultSnap(/আগে/.test(reason) ? 'pre' : 'manual', reason, payload);
       } catch (_) {}
     }
 
@@ -536,8 +538,9 @@
 
     function saveData(data) {
       const json = JSON.stringify(data);
-      try { localStorage.setItem(STORAGE_KEY, json); } catch (_) {}
+      try { localStorage.setItem(STORAGE_KEY, json); } catch (_) { if (typeof showToast === 'function') showToast('ফোনে সেভ হয়নি! স্টোরেজ ভরে গেছে—এখনই ব্যাকআপ নিন', 'error'); }
       try { localStorage.setItem(MIRROR_KEY, json); } catch (_) {}
+      try { if (typeof vaultSchedule === 'function') vaultSchedule(data); } catch (_) {}
       try {
         const snaps = getSnapshots();
         const today = todayStr();
@@ -549,7 +552,8 @@
 
     const toEnNum = (v) => { const s = String(v ?? '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)); const n = Number(s.replace(/[^0-9.-]/g, '')); return isNaN(n) ? 0 : n; };
     const formatCurrency = (num) => '৳ ' + Number(num || 0).toLocaleString('en-IN');
-    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const localDateStr = (d) => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    const todayStr = () => localDateStr(new Date());
     const monthPrefix = () => todayStr().slice(0, 7);
     const yearPrefix = () => todayStr().slice(0, 4);
     const escapeHtml = (str) => String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -679,7 +683,6 @@
     }
 
     async function pullFromDrive(silent = false) {
-      if (!navigator.onLine) { if (!silent) showToast('আপনি এখন অফলাইনে আছেন—নেট এলে রিস্টোর করুন', 'info'); return; }
       const gdUrl = (state.data.settings.gdriveWebhookUrl || '').trim();
       if (!gdUrl || !gdUrl.startsWith('https://')) { if (!silent) showToast('আগে সেটিংসে Google Drive লিংক দিন', 'error'); return; }
       try {
@@ -704,14 +707,13 @@
     }
 
     async function pullFromCloud(silent = false) {
-      if (!navigator.onLine) { if (!silent) showToast('আপনি এখন অফলাইনে আছেন', 'info'); return; }
       const url = getFirebaseEndpoint();
       if (!url) { if (!silent) showToast('আগে সেটিংসে Firebase লিংক দিন', 'error'); return; }
       try {
         const res = await fetch(url);
         if (!res.ok) throw new Error('HTTP');
         const r = await res.json();
-        if (r && typeof r === 'object') {
+        if (r && typeof r === 'object' && (Array.isArray(r.shops) || Array.isArray(r.products) || Array.isArray(r.orders))) {
           createSnapshot('ক্লাউড সিঙ্কের আগের ব্যাকআপ');
           state.data = normalizeData({
             ...r,
@@ -730,11 +732,7 @@
       clearTimeout(autoSyncTimer);
       autoSyncTimer = setTimeout(() => { pushToCloud(true, 'both'); }, 1200);
     }
-    window.addEventListener('online', () => { render(); if (state.pendingSync) pushToCloud(false, 'both'); });
-    window.addEventListener('offline', () => { showToast('অফলাইন মোড চালু—নেট ছাড়াই সব হিসাব করতে পারবেন!', 'info'); render(); });
-    if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol || '')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
+    window.addEventListener('online', () => { if (state.pendingSync) pushToCloud(false, 'both'); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && state.data) { saveData(state.data); pushToCloud(true, 'both'); }
     });
@@ -749,6 +747,7 @@
     }
 
     function smartDownload(blob, filename, fallbackText = '', base64DataUrl = '') {
+      if (/\.json$/i.test(filename)) { try { localStorage.setItem('hs_last_file_backup', String(Date.now())); } catch (_) {} }
       const isWebView = /; wv\)/i.test(navigator.userAgent) || /WebIntoApp/i.test(navigator.userAgent);
       let ok = false;
       if (isWebView && base64DataUrl) {
@@ -788,59 +787,78 @@
       showToast(`${filename} স্টোরেজে ডাউনলোড হয়েছে!`);
     }
 
-    function buildPdfFromCanvas(title, subtitle, lines) {
-      const W = 1240, pad = 64, lineH = 42;
-      const bizPhone = (state.data.settings.phone || '').trim();
-      const bizAddr = (state.data.settings.address || '').trim();
-      const metaLine = [bizPhone ? 'মোবাইল: ' + bizPhone : '', bizAddr].filter(Boolean).join(' • ');
-      const headH = metaLine ? 156 : 132;
-      const H = Math.max(920, headH + 70 + lines.length * lineH + 90);
-      const c = document.createElement('canvas'); c.width = W; c.height = H;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#3730a3'; ctx.fillRect(0, 0, W, headH);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillText(title, pad, 62);
-      ctx.fillStyle = '#e0e7ff'; ctx.font = '24px system-ui, sans-serif'; ctx.fillText(subtitle, pad, 102);
-      if (metaLine) {
-        ctx.fillStyle = '#c7d2fe'; ctx.font = '20px system-ui, sans-serif'; ctx.fillText(metaLine, pad, 136);
-      }
-      let y = headH + 64;
-      lines.forEach(ln => {
-        if (ln === '---') {
-          ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.moveTo(pad, y - 14); ctx.lineTo(W - pad, y - 14); ctx.stroke();
-          y += 22;
-        } else {
-          ctx.font = ln.bold ? 'bold 27px system-ui, sans-serif' : '24px system-ui, sans-serif';
-          ctx.fillStyle = ln.color || '#1e293b';
-          ctx.fillText(String(ln.text || ln), pad, y);
-          y += lineH;
-        }
+    function pdfFromImgs(imgs) {
+      const W = 1240, H = 1754, enc = new TextEncoder(), parts = [], offs = []; let pos = 0;
+      const push = b => { parts.push(b); pos += b.length; };
+      const obj = (n, body) => { offs[n] = pos; push(enc.encode(`${n} 0 obj\n${body}\nendobj\n`)); };
+      push(enc.encode('%PDF-1.4\n'));
+      const N = imgs.length;
+      obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+      obj(2, `<< /Type /Pages /Kids [${imgs.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${N} >>`);
+      imgs.forEach((im, i) => {
+        const p = 3 + i * 3, ii = p + 1, cc = p + 2, st = 'q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\n';
+        obj(p, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${ii} 0 R >> >> /Contents ${cc} 0 R >>`);
+        offs[ii] = pos;
+        push(enc.encode(`${ii} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.length} >>\nstream\n`));
+        push(im); push(enc.encode('\nendstream\nendobj\n'));
+        obj(cc, `<< /Length ${st.length} >>\nstream\n${st}endstream`);
       });
-      const bin = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
-      const imgBytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) imgBytes[i] = bin.charCodeAt(i);
-      const pdfW = 595, pdfH = Math.round((H / W) * 595), enc = new TextEncoder();
-      const o1 = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
-      const o2 = '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n';
-      const o3 = `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pdfW} ${pdfH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`;
-      const o4H = `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`, o4T = '\nendstream\nendobj\n';
-      const st5 = `q\n${pdfW} 0 0 ${pdfH} 0 0 cm\n/Im0 Do\nQ\n`;
-      const o5 = `5 0 obj\n<< /Length ${st5.length} >>\nstream\n${st5}endstream\nendobj\n`;
-      const parts = [enc.encode('%PDF-1.4\n')], offs = []; let pos = parts[0].length;
-      [enc.encode(o1), enc.encode(o2), enc.encode(o3)].forEach(b => { offs.push(pos); parts.push(b); pos += b.length; });
-      offs.push(pos); const b4h = enc.encode(o4H), b4t = enc.encode(o4T); parts.push(b4h, imgBytes, b4t); pos += b4h.length + imgBytes.length + b4t.length;
-      offs.push(pos); const b5 = enc.encode(o5); parts.push(b5); pos += b5.length;
-      let xref = `xref\n0 6\n0000000000 65535 f \n`; offs.forEach(o => { xref += String(o).padStart(10, '0') + ' 00000 n \n'; });
-      xref += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${pos}\n%%EOF`;
-      parts.push(enc.encode(xref));
-      const totalLen = parts.reduce((s, p) => s + p.length, 0);
-      const merged = new Uint8Array(totalLen);
-      let offset = 0;
-      parts.forEach(p => { merged.set(p, offset); offset += p.length; });
-      const blob = new Blob([merged], { type: 'application/pdf' });
+      const total = 2 + N * 3, xpos = pos;
+      let xref = `xref\n0 ${total + 1}\n0000000000 65535 f \n`;
+      for (let k = 1; k <= total; k++) xref += String(offs[k]).padStart(10, '0') + ' 00000 n \n';
+      push(enc.encode(xref + `trailer\n<< /Size ${total + 1} /Root 1 0 R >>\nstartxref\n${xpos}\n%%EOF`));
+      const merged = new Uint8Array(pos); let o = 0;
+      parts.forEach(p => { merged.set(p, o); o += p.length; });
       const b64 = uint8ToBase64(merged);
-      return { blob, b64, dataUrl: 'data:application/pdf;base64,' + b64, imgDataUrl: c.toDataURL('image/jpeg', 0.94) };
+      return { blob: new Blob([merged], { type: 'application/pdf' }), b64, dataUrl: 'data:application/pdf;base64,' + b64,
+        pages: imgs.map(im => 'data:image/jpeg;base64,' + uint8ToBase64(im)) };
+    }
+
+    function buildPdfFromCanvas(title, subtitle, lines) {
+      const W = 1240, H = 1754, pad = 64, lineH = 42, footH = 70;
+      const bizPhone = (state.data.settings.phone || '').trim(), bizAddr = (state.data.settings.address || '').trim();
+      const metaLine = [bizPhone ? 'মোবাইল: ' + bizPhone : '', bizAddr].filter(Boolean).join(' • ');
+      const head1 = metaLine ? 156 : 132, headN = 84, limit = H - footH - 30;
+      const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+      const mctx = mk().getContext('2d');
+      const items = [];
+      lines.forEach(ln => {
+        if (ln === '---') { items.push({ rule: true }); return; }
+        mctx.font = ln.bold ? 'bold 27px system-ui, sans-serif' : '24px system-ui, sans-serif';
+        const words = String(ln.text ?? ln).split(' '); let cur = ''; const rows = [];
+        words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (cur && mctx.measureText(t).width > W - 2 * pad) { rows.push(cur); cur = w; } else cur = t; });
+        rows.push(cur);
+        rows.forEach(r => items.push({ text: r, bold: ln.bold, color: ln.color }));
+      });
+      const pages = [[]]; let y = head1 + 64;
+      items.forEach(it => {
+        const need = it.rule ? 22 : lineH;
+        if (y + need > limit) { pages.push([]); y = headN + 56; }
+        pages[pages.length - 1].push({ ...it, y }); y += need;
+      });
+      const stamp = new Date().toLocaleString('bn-BD'), biz = state.data.settings.businessName || 'HS Enterprise';
+      const imgs = pages.map((pg, pi) => {
+        const c = mk(), ctx = c.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#3730a3'; ctx.fillRect(0, 0, W, pi === 0 ? head1 : headN);
+        ctx.fillStyle = '#ffffff';
+        if (pi === 0) {
+          ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillText(title, pad, 62);
+          ctx.fillStyle = '#e0e7ff'; ctx.font = '24px system-ui, sans-serif'; ctx.fillText(subtitle, pad, 102);
+          if (metaLine) { ctx.fillStyle = '#c7d2fe'; ctx.font = '20px system-ui, sans-serif'; ctx.fillText(metaLine, pad, 136); }
+        } else { ctx.font = 'bold 28px system-ui, sans-serif'; ctx.fillText(title + ' — ' + subtitle, pad, 52); }
+        pg.forEach(it => {
+          if (it.rule) { ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pad, it.y - 14); ctx.lineTo(W - pad, it.y - 14); ctx.stroke(); }
+          else { ctx.font = it.bold ? 'bold 27px system-ui, sans-serif' : '24px system-ui, sans-serif'; ctx.fillStyle = it.color || '#1e293b'; ctx.fillText(it.text, pad, it.y); }
+        });
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pad, H - footH); ctx.lineTo(W - pad, H - footH); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = '20px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(biz + ' • ' + stamp, pad, H - 28);
+        ctx.textAlign = 'right'; ctx.fillText(`পাতা ${pi + 1}/${pages.length}`, W - pad, H - 28);
+        const bin = atob(c.toDataURL('image/jpeg', 0.9).split(',')[1]), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8;
+      });
+      return { ...pdfFromImgs(imgs), imgs };
     }
 
     function safePdfName(name) {
@@ -848,50 +866,36 @@
       return clean.endsWith('.pdf') ? clean : (clean || 'HS-Enterprise') + '.pdf';
     }
 
+    async function hsSharePdf() {
+      const pv = state.pdfPreview; if (!pv) return false;
+      try {
+        const f = new File([pv.blob], pv.filename, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: pv.title }); return true; }
+      } catch (e) { if (e && e.name === 'AbortError') return true; }
+      showToast('এই ফোনে সরাসরি শেয়ার চলছে না—"ডাউনলোড" চাপুন', 'info'); return false;
+    }
+
+    function hsPrintPdf() {
+      const pv = state.pdfPreview; if (!pv || !pv.pages.length) return;
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+      document.body.appendChild(f);
+      const d = f.contentWindow.document; d.open();
+      d.write('<!doctype html><html><head><style>@page{size:A4;margin:0}html,body{margin:0}img{display:block;width:100%;page-break-after:always}</style></head><body>' + pv.pages.map(p => `<img src="${p}">`).join('') + '</body></html>');
+      d.close();
+      setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) { showToast('প্রিন্ট চালু হয়নি—PDF শেয়ার করে প্রিন্ট অ্যাপে খুলুন', 'error'); } }, 700);
+      setTimeout(() => f.remove(), 90000);
+    }
+
     async function downloadCanvasPdf(title, subtitle, lines, filename, shareMode = false) {
       try {
         const safeName = safePdfName(filename);
-        const { blob, b64, dataUrl, imgDataUrl } = buildPdfFromCanvas(title, subtitle, lines);
-        const isWebView = /; wv\)/i.test(navigator.userAgent) || /WebIntoApp/i.test(navigator.userAgent);
-        if (shareMode && navigator.share) {
-          const f = new File([blob], safeName, { type: 'application/pdf' });
-          if (navigator.canShare && navigator.canShare({ files: [f] })) {
-            navigator.share({ files: [f], title: subtitle }).catch(() => {
-              state.pdfPreview = { title: subtitle, filename: safeName, imgDataUrl, dataUrl };
-              render();
-            });
-            return;
-          }
-        }
-        if (isWebView) {
-          const gdUrl = (state.data.settings.gdriveWebhookUrl || '').trim();
-          if (gdUrl && gdUrl.startsWith('https://') && navigator.onLine) {
-            showToast('PDF ফাইল তৈরি হচ্ছে...', 'info');
-            try {
-              const res = await fetch(gdUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ action: 'save_pdf', filename: safeName, pdfBase64: b64 })
-              });
-              const r = await res.json();
-              if (r && r.downloadUrl) {
-                const a = document.createElement('a');
-                a.href = r.downloadUrl;
-                a.download = safeName;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                showToast(`${safeName} ফোনে ডাউনলোড শুরু হয়েছে!`);
-                return;
-              }
-            } catch (_) {}
-          }
-          state.pdfPreview = { title: subtitle, filename: safeName, imgDataUrl, dataUrl };
-          render();
-          return;
-        }
-        smartDownload(blob, safeName, '', dataUrl);
-      } catch (_) { showToast('পিডিএফ তৈরি হয়নি', 'error'); }
+        const b = buildPdfFromCanvas(title, subtitle, lines);
+        if (typeof vaultSaveDoc === 'function') vaultSaveDoc(safeName, subtitle, b.imgs);
+        state.pdfPreview = { title: subtitle, filename: safeName, imgDataUrl: b.pages[0], dataUrl: b.dataUrl, pages: b.pages, blob: b.blob };
+        if (shareMode && await hsSharePdf()) state.pdfPreview = null;
+        render();
+      } catch (_) { showToast('পিডিএফ তৈরি হয়নি', 'error'); }
     }
 
     function goTab(nextTab) {
@@ -1520,7 +1524,7 @@
 
       const days = [];
       for (let i = 5; i >= 0; i--) {
-        const dt = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+        const dt = localDateStr(new Date(Date.now() - i * 86400000));
         const sAmt = state.data.orders.filter(o => o.date === dt).reduce((s, o) => s + Number(o.total || 0), 0);
         const cAmt = state.data.collections.filter(c => c.date === dt && c.txType !== 'Debit').reduce((s, c) => s + Number(c.amount || 0), 0);
         days.push({ label: dt.slice(5), sale: sAmt, col: cAmt });
@@ -1662,7 +1666,7 @@
         <div class="card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:${state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? '#fffbeb' : '#f0fdf4') : '#fff1f2'};border-color:${state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? '#fcd34d' : '#86efac') : '#fecdd3'}">
           <div style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:${state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? '#92400e' : '#065f46') : '#9f1239'}">
             ${ico('shield')}
-            <span>${!navigator.onLine ? 'অফলাইন মোড চালু ✓ (সব হিসাব ফোনে সেভ হচ্ছে, নেট এলেই Drive-এ যাবে)' : (state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? 'অপেক্ষমাণ: ইন্টারনেট এলেই Google Drive-এ অটো সেভ হবে' : `Google Drive অটো-সেভ চালু ✓ (শেষ: ${escapeHtml(state.data.settings.lastDriveSync || 'সক্রিয়')})`) : 'Google Drive অটো-ব্যাকআপ লিংক এখনো সেট করা হয়নি')}</span>
+            <span>${state.data.settings.gdriveWebhookUrl ? (state.pendingSync ? 'অফলাইন: ইন্টারনেট এলেই Google Drive-এ অটো সেভ হবে' : `Google Drive অটো-সেভ চালু ✓ (শেষ: ${escapeHtml(state.data.settings.lastDriveSync || 'সক্রিয়')})`) : 'Google Drive অটো-ব্যাকআপ লিংক এখনো সেট করা হয়নি'}</span>
           </div>
           ${state.data.settings.gdriveWebhookUrl ? `<button type="button" data-action="drive-push" class="btn btn-green btn-sm">Sync</button>` : `<button type="button" data-action="set-tab" data-tab="settings" class="btn btn-dark btn-sm">সেটআপ করুন</button>`}
         </div>
@@ -1739,19 +1743,19 @@
       if (state.pdfPreview) {
         const pv = state.pdfPreview;
         html += `<div class="modal-backdrop"><div class="modal-box"><div class="modal-head"><span>${escapeHtml(pv.title)}</span><button type="button" data-action="close-pdf-preview" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
-          <div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700">
-            ফোনের APK অ্যাপ থেকে সরাসরি ফাইল সেভ না হলে নিচের ছবিটি চেপে ধরে সেভ করুন অথবা Chrome ব্রাউজারে লিংক খুলে PDF ডাউনলোড করুন।
-          </div>
-          <img src="${pv.imgDataUrl}" alt="PDF Preview" style="width:100%;border:1px solid #cbd5e1;border-radius:10px" />
-          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-            <a href="${pv.imgDataUrl}" download="${escapeHtml(pv.filename.replace('.pdf','.jpg'))}" class="btn btn-green btn-sm">ছবি সেভ (JPG)</a>
-            <a href="${pv.dataUrl}" download="${escapeHtml(pv.filename)}" class="btn btn-indigo btn-sm">PDF চেষ্টা করুন</a>
+          <div style="background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700">✅ ডকুমেন্টটি অ্যাপের ভল্টে সেভ আছে (সেটিংস → সংরক্ষিত ডকুমেন্ট)। ফোনে রাখতে "সেভ/শেয়ার" বা "ডাউনলোড" চাপুন।</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" data-action="pdf-share" class="btn btn-green btn-sm">সেভ / শেয়ার</button>
+            <button type="button" data-action="pdf-download" class="btn btn-indigo btn-sm">ডাউনলোড PDF</button>
+            <button type="button" data-action="pdf-print" class="btn btn-dark btn-sm">প্রিন্ট</button>
             <button type="button" data-action="close-pdf-preview" class="btn btn-light btn-sm">বন্ধ করুন</button>
           </div>
+          ${(pv.pages || []).map((p, i) => `<img src="${p}" alt="পাতা ${i + 1}" style="width:100%;border:1px solid #cbd5e1;border-radius:10px;margin-top:6px" />`).join('')}
         </div></div></div>`;
       }
 
-      if (state.lowStockOpen) {
+      
+if (state.lowStockOpen) {
         const grouped = {};
         state.data.companies.forEach(c => { grouped[c] = []; });
         state.data.products.filter(p => Number(p.stock) <= Number(p.minStock || 10)).forEach(p => {
@@ -2491,7 +2495,7 @@
             <textarea id="restore-json-text" rows="2" placeholder="ব্যাকআপ টেক্সট পেস্ট করে রিস্টোর করুন..." class="input"></textarea>
             <div style="display:flex;gap:8px;flex-wrap:wrap"><button data-action="restore-text" class="btn btn-green btn-sm">রিস্টোর করুন</button><button data-action="copy-backup" class="btn btn-light btn-sm">ব্যাকআপ কপি</button><button data-action="manual-snapshot" class="btn btn-amber btn-sm">নতুন স্ন্যাপশট সেভ</button></div>
           </div>
-          <div class="card-flush">
+          ${typeof vaultCardHtml === 'function' ? vaultCardHtml() : ''}\n          <div class="card-flush">
             <div class="card-head">স্বয়ংক্রিয় লোকাল স্ন্যাপশট (${snaps.length}/৫)</div>
             ${snaps.length===0?`<p class="empty-state">কোনো স্ন্যাপশট নেই।</p>`:snaps.map(sn=>`<div class="list-row"><div><strong>${escapeHtml(sn.reason)}</strong> (${escapeHtml(sn.time)})<div class="page-sub">${escapeHtml(sn.counts)}</div></div><button data-action="restore-snapshot" data-id="${sn.id}" class="btn btn-light btn-sm">রিস্টোর</button></div>`).join('')}
           </div>
@@ -2544,6 +2548,13 @@
       else if (a === 'open-low-stock') { state.lowStockOpen = true; render(); }
       else if (a === 'close-low-stock') { state.lowStockOpen = false; render(); }
       else if (a === 'close-pdf-preview') { state.pdfPreview = null; render(); }
+      else if (a === 'pdf-share') { hsSharePdf(); }
+      else if (a === 'pdf-download') { const pv = state.pdfPreview; if (pv) smartDownload(pv.blob, pv.filename, '', pv.dataUrl); }
+      else if (a === 'pdf-print') { hsPrintPdf(); }
+      else if (a === 'vault-now') { vaultSnap('manual', 'ম্যানুয়াল ভল্ট ব্যাকআপ').then(ok => { showToast(ok ? 'ভল্টে সেভ হয়েছে ✓' : 'ভল্টে সেভ হয়নি', ok ? 'success' : 'error'); render(); }); }
+      else if (a === 'vault-restore') { (async () => { const rec = await vGet('backups', btn.dataset.id); if (!rec) return; createSnapshot('ভল্ট রিস্টোরের আগের ব্যাকআপ'); state.data = normalizeData(JSON.parse(rec.json)); persistAndSync(); showToast('ভল্ট থেকে রিস্টোর সফল ✓'); render(); })(); }
+      else if (a === 'doc-open') { (async () => { const rec = await vGet('docs', btn.dataset.id); if (!rec) return; const r = pdfFromImgs(rec.imgs); state.pdfPreview = { title: rec.title, filename: rec.name, imgDataUrl: r.pages[0], dataUrl: r.dataUrl, pages: r.pages, blob: r.blob }; render(); })(); }
+      else if (a === 'doc-del') { vDel('docs', btn.dataset.id).then(() => vaultRefresh()).then(() => render()); }
       else if (a === 'set-pg') { state.prodGroup = btn.dataset.g; render(); }
       else if (a === 'set-rp') { state.reportPeriod = btn.dataset.p; render(); }
       else if (a === 'set-memo-type') { state.memoType = btn.dataset.type; render(); }
@@ -3283,5 +3294,120 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { render(); pullFromCloud(true); });
     else { render(); pullFromCloud(true); }
   </script>
+<script>
+/* ===== HS Vault: আলাদা স্টোরেজে ব্যাকআপ + ডকুমেন্ট আর্কাইভ + পিন সুরক্ষা ===== */
+let _vdb = null;
+function vaultOpen() {
+  if (_vdb) return _vdb;
+  _vdb = new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('noidb'));
+    const r = indexedDB.open('hs_vault_v1', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('backups', { keyPath: 'id' }); r.result.createObjectStore('docs', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  _vdb.catch(() => { _vdb = null; });
+  return _vdb;
+}
+async function vTx(store, mode, fn) {
+  const db = await vaultOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, mode); let out;
+    const rq = fn(tx.objectStore(store)); if (rq) rq.onsuccess = () => { out = rq.result; };
+    tx.oncomplete = () => res(out); tx.onerror = tx.onabort = () => rej(tx.error);
+  });
+}
+const vPut = (s, o) => vTx(s, 'readwrite', st => st.put(o));
+const vGet = (s, id) => vTx(s, 'readonly', st => st.get(id));
+const vDel = (s, id) => vTx(s, 'readwrite', st => st.delete(id));
+function vList(store) {
+  return vaultOpen().then(db => new Promise((res, rej) => {
+    const out = [], rq = db.transaction(store).objectStore(store).openCursor();
+    rq.onsuccess = () => { const c = rq.result; if (c) { const { json, imgs, ...m } = c.value; out.push(m); c.continue(); } else res(out); };
+    rq.onerror = () => rej(rq.error);
+  }));
+}
+const VKEEP = { auto: 6, daily: 14, manual: 10, pre: 10 };
+async function vaultTrim() {
+  const all = (await vList('backups')).sort((a, b) => b.time - a.time), cnt = {};
+  for (const r of all) { cnt[r.kind] = (cnt[r.kind] || 0) + 1; if (cnt[r.kind] > (VKEEP[r.kind] || 6)) await vDel('backups', r.id); }
+}
+async function vaultRefresh() {
+  try { state.vault = { backups: (await vList('backups')).sort((a, b) => b.time - a.time), docs: (await vList('docs')).sort((a, b) => b.time - a.time) }; }
+  catch (_) { state.vault = { backups: [], docs: [] }; }
+}
+async function vaultSnap(kind, reason, dataObj) {
+  try {
+    const d = dataObj || state.data;
+    await vPut('backups', { id: 'B' + Date.now() + Math.random().toString(36).slice(2, 6), kind, reason, time: Date.now(),
+      counts: `${(d.shops || []).length} কাস্টমার, ${(d.products || []).length} পণ্য, ${(d.orders || []).length} মেমো`, json: JSON.stringify(d) });
+    await vaultTrim(); await vaultRefresh(); return true;
+  } catch (_) { return false; }
+}
+let _vt = null, _vLastAuto = 0;
+function vaultSchedule(data) {
+  clearTimeout(_vt);
+  _vt = setTimeout(async () => {
+    const day = todayStr();
+    if (localStorage.getItem('hs_vault_day') !== day) {
+      if (await vaultSnap('daily', 'দৈনিক ভল্ট ব্যাকআপ', data)) { try { localStorage.setItem('hs_vault_day', day); } catch (_) {} }
+    } else if (Date.now() - _vLastAuto > 600000) { _vLastAuto = Date.now(); vaultSnap('auto', 'অটো ভল্ট ব্যাকআপ', data); }
+  }, 4000);
+}
+async function vaultSaveDoc(name, title, imgs) {
+  try {
+    await vPut('docs', { id: 'D' + Date.now(), name, title, time: Date.now(), size: imgs.reduce((n, u) => n + u.length, 0), imgs });
+    const all = (await vList('docs')).sort((a, b) => b.time - a.time);
+    for (const r of all.slice(150)) await vDel('docs', r.id);
+    await vaultRefresh();
+  } catch (_) {}
+}
+function vaultCardHtml() {
+  const v = state.vault || { backups: [], docs: [] }, s = state.data.settings, e = escapeHtml;
+  const f = t => new Date(t).toLocaleString('bn-BD'), lf = +localStorage.getItem('hs_last_file_backup') || 0;
+  const row = (ok, t, d) => `<div class="list-row"><div><strong>${t}</strong><div class="page-sub" style="color:${ok ? '#047857' : '#be123c'}">${d}</div></div><span>${ok ? '✅' : '⚠️'}</span></div>`;
+  const b0 = v.backups[0];
+  return `<div class="card-flush"><div class="card-head">🛡️ ব্যাকআপ স্বাস্থ্য ও ভল্ট</div>
+    ${row(true, 'ফোনে সেভ (মূল + মিরর)', 'প্রতিটি পরিবর্তনে অটো সেভ হয়')}
+    ${row(!!b0, 'ভল্ট (আলাদা স্টোরেজ)', b0 ? `${v.backups.length}টি কপি • সর্বশেষ ${f(b0.time)}` : 'এখনো কপি নেই')}
+    ${row(lf && Date.now() - lf < 3 * 864e5, 'ব্যাকআপ ফাইল (JSON)', lf ? `সর্বশেষ ${f(lf)}` : 'কখনো নেওয়া হয়নি')}
+    ${row(!!s.lastCloudSync && !state.pendingSync, 'Firebase ক্লাউড', state.pendingSync ? 'সিঙ্ক বাকি আছে' : e(s.lastCloudSync || 'সিঙ্ক হয়নি'))}
+    ${row(!!s.lastDriveSync, 'Google Drive', e(s.lastDriveSync || 'সিঙ্ক হয়নি'))}
+    <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap"><button data-action="vault-now" class="btn btn-amber btn-sm">এখনই ভল্টে সেভ</button><button data-action="export-json" class="btn btn-dark btn-sm">ব্যাকআপ ফাইল নিন</button></div></div>
+  <div class="card-flush"><div class="card-head">ভল্ট ব্যাকআপ (${v.backups.length})</div>${v.backups.length ? v.backups.slice(0, 12).map(b => `<div class="list-row"><div><strong>${e(b.reason)}</strong><div class="page-sub">${f(b.time)} • ${e(b.counts)}</div></div><button data-action="vault-restore" data-id="${b.id}" class="btn btn-light btn-sm">রিস্টোর</button></div>`).join('') : '<p class="empty-state">কোনো কপি নেই।</p>'}</div>
+  <div class="card-flush"><div class="card-head">সংরক্ষিত ডকুমেন্ট (${v.docs.length})</div>${v.docs.length ? v.docs.slice(0, 25).map(d => `<div class="list-row"><div><strong>${e(d.name)}</strong><div class="page-sub">${e(d.title)} • ${f(d.time)}</div></div><div style="display:flex;gap:6px"><button data-action="doc-open" data-id="${d.id}" class="btn btn-light btn-sm">খুলুন</button><button data-action="doc-del" data-id="${d.id}" class="btn btn-light btn-sm">মুছুন</button></div></div>`).join('') : '<p class="empty-state">মেমো/স্টেটমেন্ট PDF করলে এখানে জমা থাকবে।</p>'}</div>`;
+}
+(async function vaultBoot() {
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    await vaultRefresh();
+    const d = state.data, lost = localStorage.getItem(STORAGE_KEY) === null && localStorage.getItem(MIRROR_KEY) === null;
+    if (lost && !(d.shops.length || d.products.length || d.orders.length)) {
+      const best = state.vault.backups[0];
+      if (best) {
+        const rd = normalizeData(JSON.parse((await vGet('backups', best.id)).json));
+        if (rd.shops.length || rd.products.length || rd.orders.length) { state.data = rd; saveData(rd); showToast('ফোনের ডাটা পাওয়া যায়নি—ভল্ট থেকে ফিরিয়ে আনা হয়েছে', 'info'); render(); }
+      }
+    } else vaultSchedule(state.data);
+    const lf = +localStorage.getItem('hs_last_file_backup') || 0;
+    if (!lf || Date.now() - lf > 3 * 864e5) setTimeout(() => showToast('৩ দিনের বেশি ব্যাকআপ ফাইল নেওয়া হয়নি—সেটিংস থেকে নিন', 'info'), 2500);
+  } catch (_) {}
+})();
+function hsForcePin() {
+  const o = document.createElement('div'); o.id = 'hs-pinforce';
+  o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(11,17,32,.94);display:flex;align-items:center;justify-content:center;padding:20px';
+  o.innerHTML = `<div style="background:#fff;border-radius:18px;padding:22px;max-width:340px;width:100%"><h3 style="margin:0 0 6px">নতুন পিন সেট করুন</h3><p style="font-size:13px;color:#475569;margin:0 0 12px">এখন সহজ পিন চলছে। নিরাপত্তার জন্য ৪–৬ সংখ্যার নতুন পিন দিন (১২৩৪ / ০০০০ চলবে না)।</p><input id="hsp1" type="password" inputmode="numeric" maxlength="6" placeholder="নতুন পিন" class="input" style="margin-bottom:8px"><input id="hsp2" type="password" inputmode="numeric" maxlength="6" placeholder="আবার দিন" class="input"><p id="hspe" style="color:#be123c;font-size:12px;min-height:16px;margin:8px 0"></p><button id="hspb" class="btn btn-green" style="width:100%">পিন সেভ করুন</button></div>`;
+  document.body.appendChild(o);
+  document.getElementById('hspb').onclick = () => {
+    const g = id => document.getElementById(id).value.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)), a = g('hsp1'), b = g('hsp2'), er = document.getElementById('hspe');
+    if (!/^\d{4,6}$/.test(a)) { er.textContent = 'পিন ৪–৬ সংখ্যার হতে হবে'; return; }
+    if (HS_WEAK_PINS.includes(a)) { er.textContent = 'এই পিনটি খুব সহজ, অন্য পিন দিন'; return; }
+    if (a !== b) { er.textContent = 'দুইবার একই পিন দিন'; return; }
+    state.data.settings.ownerPin = a; persistAndSync(); o.remove(); showToast('নতুন পিন সেট হয়েছে ✓ মনে রাখুন'); render();
+  };
+}
+const HS_WEAK_PINS = ['1234', '0000', '1111', '4321', '12345', '123456', '000000', '111111'];
+setInterval(() => { try { if (!state.ownerLocked && !document.getElementById('hs-pinforce') && HS_WEAK_PINS.includes(String(state.data.settings.ownerPin))) hsForcePin(); } catch (_) {} }, 1500);
+</script>
+<script>if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 </body>
 </html>

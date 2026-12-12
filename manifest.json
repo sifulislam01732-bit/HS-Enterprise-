@@ -1,1 +1,22 @@
-{"name":"HS Enterprise ডিলার ও অ্যাডমিন","short_name":"HS Enterprise","start_url":"./index.html","display":"standalone","background_color":"#f4f6fb","theme_color":"#0b1120","icons":[]}
+{
+  "name": "HS Enterprise ডিলার ও অ্যাডমিন",
+  "short_name": "HS Enterprise",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#065f46",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
