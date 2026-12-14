@@ -866,16 +866,76 @@
     }
 
     let autoSyncTimer = null;
+    let isAutoPulling = false;
     function persistAndSync() {
       saveData(state.data);
       clearTimeout(autoSyncTimer);
       autoSyncTimer = setTimeout(() => { pushToCloud(true, 'both'); }, 1200);
     }
-    window.addEventListener('online', () => { render(); if (state.pendingSync) pushToCloud(false, 'both'); });
+
+    async function autoPullFromCloud() {
+      if (isAutoPulling || !navigator.onLine || state.pendingSync) return;
+      const url = getFirebaseEndpoint();
+      if (!url) return;
+      const activeTag = document.activeElement ? document.activeElement.tagName : '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) return;
+      isAutoPulling = true;
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) return;
+        const r = await res.json();
+        if (!r || typeof r !== 'object') return;
+        const remoteOrders = Array.isArray(r.orders) ? r.orders : [];
+        const remotePCols = Array.isArray(r.pendingCollections) ? r.pendingCollections : [];
+        const localOrdIds = new Set((state.data.orders || []).map(o => o.id));
+        const localPColIds = new Set((state.data.pendingCollections || []).map(c => c.id));
+        const newOrders = remoteOrders.filter(o => o && o.id && !localOrdIds.has(o.id));
+        const newPCols = remotePCols.filter(c => c && c.id && !localPColIds.has(c.id));
+
+        const localEmpty = state.data.shops.length === 0 && state.data.products.length === 0 && state.data.orders.length === 0;
+        if (localEmpty && (Array.isArray(r.shops) || Array.isArray(r.products) || remoteOrders.length > 0)) {
+          state.data = normalizeData({
+            ...r,
+            settings: { ...(r.settings || {}), syncDbUrl: state.data.settings.syncDbUrl, gdriveWebhookUrl: state.data.settings.gdriveWebhookUrl, lastCloudSync: new Date().toLocaleString('bn-BD') }
+          });
+          saveData(state.data);
+          render();
+          return;
+        }
+
+        if (newOrders.length > 0 || newPCols.length > 0) {
+          if (newOrders.length > 0) state.data.orders = [...newOrders, ...(state.data.orders || [])];
+          if (newPCols.length > 0) state.data.pendingCollections = [...newPCols, ...(state.data.pendingCollections || [])];
+          state.data.settings.lastCloudSync = new Date().toLocaleString('bn-BD');
+          saveData(state.data);
+          const msgParts = [];
+          if (newOrders.length > 0) msgParts.push(`${newOrders.length}টি নতুন অর্ডার`);
+          if (newPCols.length > 0) msgParts.push(`${newPCols.length}টি নতুন আদায়`);
+          showToast(`🔔 এসআর থেকে ${msgParts.join(' ও ')} অটো-সিঙ্ক হয়েছে!`, 'info');
+          render();
+        }
+      } catch (_) {
+      } finally {
+        isAutoPulling = false;
+      }
+    }
+
+    window.addEventListener('online', async () => {
+      render();
+      if (state.pendingSync) await pushToCloud(false, 'both');
+      autoPullFromCloud();
+    });
     window.addEventListener('offline', () => { showToast('অফলাইন মোড চালু—নেট ছাড়াই সব হিসাব করতে পারবেন!', 'info'); render(); });
+    window.addEventListener('focus', () => { autoPullFromCloud(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && state.data) { saveData(state.data); pushToCloud(true, 'both'); }
+      else if (document.visibilityState === 'visible') { autoPullFromCloud(); }
     });
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && !state.ownerLocked && navigator.onLine) {
+        autoPullFromCloud();
+      }
+    }, 12000);
 
     function uint8ToBase64(bytes) {
       let bin = '';
@@ -3706,9 +3766,9 @@ if (state.lowStockOpen) {
       let pending = false;
       try { pending = localStorage.getItem('hs_pending_sync') === '1'; } catch (_) {}
       if (pending) {
-        if (navigator.onLine) pushToCloud(true, 'both');
-      } else if (state.data.shops.length === 0 && state.data.products.length === 0 && state.data.orders.length === 0) {
-        pullFromCloud(true);
+        if (navigator.onLine) pushToCloud(true, 'both').then(() => autoPullFromCloud());
+      } else {
+        autoPullFromCloud();
       }
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startupSync);
