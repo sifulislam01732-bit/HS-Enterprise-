@@ -370,8 +370,18 @@
     #hs-print-root { display: none; }
     @media print {
       body.hs-printing > *:not(#hs-print-root) { display: none !important; }
-      body.hs-printing #hs-print-root { display: block !important; width: 100%; background: #fff; color: #000; padding: 12px; }
+      body.hs-printing #hs-print-root { display: block !important; width: 100%; background: #fff; color: #000; padding: 0; }
+      body.hs-printing { margin: 0; padding: 0; min-height: 0; }
+      #hs-print-root * { max-height: none !important; overflow: visible !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #hs-print-root table { width: 100%; border-collapse: collapse; }
+      #hs-print-root th, #hs-print-root td { border: 1px solid #cbd5e1; padding: 5px 7px; font-size: 12px; }
+      #hs-print-root thead { display: table-header-group; }
+      #hs-print-root tr, #hs-print-root [style*="dashed"] { break-inside: avoid; }
+      #hs-print-root .hs-page { display: block; width: 100%; max-height: 276mm !important; object-fit: contain; break-after: page; }
+      #hs-print-root .hs-page:last-child { break-after: auto; }
     }
+    @page { size: A4; margin: 10mm; }
+    .modal-backdrop.hs-preview { z-index: 55; }
   </style>
 </head>
 <body>
@@ -402,7 +412,6 @@
       truck: '<rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
       bag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
       srBadge: '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/>',
-      msg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
       cloudShield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
       back: '<path d="m15 18-6-6 6-6"/>',
       printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/>',
@@ -660,7 +669,7 @@
       return loaded;
     }
 
-    function saveData(data) {
+    function saveData(data = state.data) {
       const json = JSON.stringify(data);
       try { localStorage.setItem(STORAGE_KEY, json); } catch (_) { if (typeof showToast === 'function') showToast('ফোনে সেভ হয়নি! স্টোরেজ ভরে গেছে—এখনই ব্যাকআপ নিন', 'error'); }
       try { localStorage.setItem(MIRROR_KEY, json); } catch (_) {}
@@ -1100,7 +1109,7 @@
     }
 
     function safePdfName(name) {
-      const clean = String(name || 'document').replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+      const clean = String(name || 'document').replace(/[^a-zA-Z0-9._\u0980-\u09FF-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
       return clean.endsWith('.pdf') ? clean : (clean || 'HS-Enterprise') + '.pdf';
     }
 
@@ -1113,21 +1122,32 @@
       showToast('এই ফোনে সরাসরি শেয়ার চলছে না—"ডাউনলোড" চাপুন', 'info'); return false;
     }
 
-    function execNativePrintHtml(bodyHtml) {
+    function hsIsWebView() { return /; wv\)/i.test(navigator.userAgent) || /WebIntoApp/i.test(navigator.userAgent); }
+
+    async function execNativePrintHtml(bodyHtml) {
+      if (hsIsWebView()) { showToast('APK থেকে সরাসরি প্রিন্ট হয় না—PDF "সেভ / শেয়ার" করুন, অথবা Chrome-এ খুলে প্রিন্ট দিন', 'error'); return false; }
       try {
         let root = document.getElementById('hs-print-root');
         if (!root) { root = document.createElement('div'); root.id = 'hs-print-root'; document.body.appendChild(root); }
         root.innerHTML = bodyHtml;
+        await Promise.all(Array.from(root.querySelectorAll('img')).map(i => i.decode().catch(() => {})));
         document.body.classList.add('hs-printing');
-        setTimeout(() => {
-          try { window.print(); } catch (_) { showToast('প্রিন্ট চালু করা যায়নি—সেভ/শেয়ার ব্যবহার করুন', 'error'); }
-          setTimeout(() => { document.body.classList.remove('hs-printing'); root.innerHTML = ''; }, 1500);
-        }, 250);
+        window.print();
         return true;
       } catch (_) {
-        showToast('প্রিন্ট চালু করা যায়নি', 'error');
+        showToast('প্রিন্ট চালু করা যায়নি—PDF ডাউনলোড করে প্রিন্ট দিন', 'error');
         return false;
       }
+    }
+    // প্রিন্ট ডায়ালগ বন্ধ হওয়ার পর প্রথম স্পর্শে প্রিন্ট মোড সরানো হয় (টাইমার দিয়ে সরালে ফোনে সাদা পাতা আসে)
+    document.addEventListener('pointerdown', () => document.body.classList.remove('hs-printing'), true);
+
+    // খোলা মেমো / লেজার / বারকোড বক্সটুকুই প্রিন্ট করে (বাটন বাদ)
+    function hsPrintModal(el) {
+      const box = el && el.closest('.modal-box'); if (!box) return;
+      const copy = box.cloneNode(true);
+      copy.querySelectorAll('.no-print, button, select, input, .modal-head, a.btn').forEach(n => n.remove());
+      execNativePrintHtml(copy.innerHTML);
     }
 
     function printHtmlDocument(title, bodyHtml) {
@@ -1138,8 +1158,9 @@
 
     function hsPrintPdf() {
       const pv = state.pdfPreview; if (!pv || !pv.pages.length) return;
-      const imgsHtml = pv.pages.map(p => `<img src="${p}" style="display:block;width:100%;page-break-after:always" />`).join('');
-      printHtmlDocument(pv.title || 'HS Enterprise PDF', imgsHtml);
+      if (hsIsWebView()) { hsSharePdf(); return; }
+      const imgsHtml = pv.pages.map(p => `<img src="${p}" class="hs-page" />`).join('');
+      execNativePrintHtml(imgsHtml);
     }
 
     async function downloadCanvasPdf(title, subtitle, lines, filename, shareMode = false) {
@@ -1185,113 +1206,8 @@
       if (state.pdfPreview) { state.pdfPreview = null; render(); return; }
       if (state.memoReturnOrderId) { state.memoReturnOrderId = null; render(); return; }
       if (state.editOrderId) { state.editOrderId = null; render(); return; }
-      if (state.invoiceOrderId) {
-        const ord = state.data.orders.find(o => o.id === state.invoiceOrderId);
-        if (ord) {
-          const s = state.data.shops.find(x => x.id === ord.shopId);
-          const buyer = ord.saleType === 'retail' ? (ord.retailCustomer || 'খুচরা ক্রেতা') : (s ? s.shopName : '');
-          const dueAmt = Math.max(0, Number(ord.total || 0) - Number(ord.paid || 0));
-          const curShopDue = s ? Number(s.due || 0) : dueAmt;
-          const prevShopDue = s ? Math.max(0, curShopDue - dueAmt) : 0;
-          const memoMsg = `${state.data.settings.businessName}: আপনার মেমো ${ord.id} (${ord.date}) মোট বিল ${formatCurrency(ord.total)}, নগদ জমা ${formatCurrency(ord.paid)}, এই বিলে বাকি ${formatCurrency(dueAmt)}${s ? `। আপনার মোট বর্তমান বকেয়া ${formatCurrency(curShopDue)}` : ''}।`;
-          const waPhone = s ? formatWaPhone(s.phone) : '';
-          html += `<div class="modal-backdrop"><div class="modal-box"><div class="modal-head no-print"><span>বিক্রয় মেমো — ${escapeHtml(ord.id)}</span><button data-action="close-invoice" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
-            <div>
-              <strong style="font-size:16px">${escapeHtml(state.data.settings.businessName)}</strong>
-              ${(state.data.settings.phone || state.data.settings.address) ? `<div class="page-sub">${escapeHtml(state.data.settings.phone || '')} ${state.data.settings.address ? '• ' + escapeHtml(state.data.settings.address) : ''}</div>` : ''}
-              <div class="page-sub">তারিখ: ${escapeHtml(ord.date)} • কাস্টমার: ${escapeHtml(buyer)} • অবস্থা: ${escapeHtml(ord.status || 'সম্পন্ন')}</div>
-            </div>
-            <table><thead><tr><th>পণ্য</th><th style="text-align:right">পরিমাণ</th><th style="text-align:right">দর</th><th style="text-align:right">মোট</th></tr></thead>
-            <tbody>${(ord.items||[]).map(it=>`<tr><td>${escapeHtml(it.name)}</td><td style="text-align:right">${it.qty}</td><td style="text-align:right">${formatCurrency(it.price)}</td><td style="text-align:right">${formatCurrency(it.qty*it.price)}</td></tr>`).join('')}</tbody></table>
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:right;font-size:13px;display:flex;flex-direction:column;gap:4px">
-              ${s ? `<div class="page-sub">পূর্বের বকেয়া: <strong>${formatCurrency(prevShopDue)}</strong></div>` : ''}
-              <div>আজকের বিল: <strong>${formatCurrency(ord.total)}</strong></div>
-              <div style="color:#15803d">নগদ জমা: <strong>${formatCurrency(ord.paid)}</strong></div>
-              <div style="color:#be123c">এই মেমোতে বাকি: <strong>${formatCurrency(dueAmt)}</strong></div>
-              ${s ? `<div style="border-top:1px dashed #cbd5e1;padding-top:4px;margin-top:2px;color:#1e1b4b;font-size:14px">মোট বর্তমান বকেয়া: <strong>${formatCurrency(curShopDue)}</strong></div>` : ''}
-            </div>
-            <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
-              <button data-action="pdf-memo" data-id="${ord.id}" class="btn btn-green btn-sm">PDF ডাউনলোড</button>
-              <button data-action="share-pdf-memo" data-id="${ord.id}" class="btn btn-indigo btn-sm">শেয়ার / প্রিন্ট (APK)</button>
-              <button data-action="print-now" class="btn btn-light btn-sm">প্রিন্ট</button>
-              ${s && s.phone ? `<a href="sms:${escapeHtml(s.phone)}?body=${encodeURIComponent(memoMsg)}" class="btn btn-blue btn-sm">SMS</a>` : ''}
-              ${waPhone ? `<a href="https://wa.me/${escapeHtml(waPhone)}?text=${encodeURIComponent(memoMsg)}" target="_blank" rel="noopener" class="btn btn-green btn-sm">WhatsApp</a>` : ''}
-              ${s ? `<button data-action="open-memo-return" data-id="${ord.id}" class="btn btn-amber btn-sm">ডেলিভারি ফেরত</button>` : ''}
-              <button data-action="open-edit-memo" data-id="${ord.id}" class="btn btn-light btn-sm">এডিট</button>
-              <button data-action="delete-memo" data-id="${ord.id}" class="btn btn-rose btn-sm">বাতিল</button>
-            </div>
-          </div></div></div>`;
-        }
-      }
-      if (state.memoReturnOrderId) {
-        const ord = state.data.orders.find(o => o.id === state.memoReturnOrderId);
-        if (ord) {
-          const s = state.data.shops.find(x => x.id === ord.shopId);
-          html += `<div class="modal-backdrop"><form id="memo-return-form" novalidate class="modal-box"><div class="modal-head"><span>ডেলিভারি ফেরত — ${escapeHtml(ord.id)}</span><button type="button" data-action="close-memo-return" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
-            <div class="page-sub">কাস্টমার: <strong>${escapeHtml(s?s.shopName:'')}</strong> (বর্তমান বকেয়া: ${formatCurrency(s?s.due:0)})</div>
-            <div class="field"><label>ফেরত পণ্য নির্বাচন করুন (এই মেমো বা অন্য যেকোনো পণ্য) *</label>
-              <select id="memo-ret-prod" name="productId" class="input">
-                <optgroup label="এই মেমোর পণ্য">
-                  ${(ord.items||[]).map(it=>`<option value="${escapeHtml(it.productId||'')}" data-price="${it.price}" data-max="${it.qty}">${escapeHtml(it.name)} (মেমোতে: ${it.qty} × ${formatCurrency(it.price)})</option>`).join('')}
-                </optgroup>
-                <optgroup label="দোকানের অন্যান্য পণ্য">
-                  ${state.data.products.map(p=>`<option value="${p.id}" data-price="${prodSell(p)}">${escapeHtml(p.name)} (${formatCurrency(prodSell(p))})</option>`).join('')}
-                </optgroup>
-              </select>
-            </div>
-            <div class="form-grid-3">
-              <div class="field"><label>ফেরত পরিমাণ *</label><input type="number" id="memo-ret-qty" name="qty" value="1" class="input" /></div>
-              <div class="field"><label>দর (৳) *</label><input type="number" id="memo-ret-price" name="unitPrice" value="${ord.items&&ord.items[0]?ord.items[0].price:0}" class="input" /></div>
-              <div class="field"><label>মোট ফেরত (৳)</label><input type="number" id="memo-ret-total" name="totalAmount" value="${ord.items&&ord.items[0]?ord.items[0].price:0}" class="input" /></div>
-            </div>
-            <div class="form-grid-2">
-              <div class="field"><label>মালের অবস্থা</label><select name="retType" class="input"><option value="good">ভালো মাল (স্টকে যোগ হবে)</option><option value="damaged">নষ্ট / ড্যামেজ (স্টকে যোগ হবে না)</option></select></div>
-              <div class="field"><label>সমন্বয় পদ্ধতি</label><select name="adjustType" class="input"><option value="due">মেমো ও বকেয়া থেকে বাদ যাবে</option><option value="cash">নগদ টাকা ফেরত দেওয়া হয়েছে</option></select></div>
-            </div>
-            <button type="button" data-action="save-memo-return" data-id="${ord.id}" class="btn btn-amber w-full">ডেলিভারি ফেরত নিশ্চিত করুন</button>
-          </div></form></div>`;
-        }
-      }
-      if (state.editOrderId) {
-        const ord = state.data.orders.find(o => o.id === state.editOrderId);
-        if (ord) {
-          html += `<div class="modal-backdrop"><form id="edit-memo-form" novalidate class="modal-box"><div class="modal-head"><span>মেমো এডিট — ${escapeHtml(ord.id)}</span><button type="button" data-action="close-edit-memo" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
-            <div class="page-sub">এডিট করলে স্টক ও কাস্টমারের বকেয়া অটোমেটিক নতুন হিসাব অনুযায়ী ঠিক হয়ে যাবে।</div>
-            ${(ord.items||[]).map((it, idx)=>`
-              <div class="form-grid-3" style="align-items:end;border-bottom:1px solid #f1f5f9;padding-bottom:8px">
-                <div class="field"><label>${escapeHtml(it.name)}</label><input type="text" value="${escapeHtml(it.name)}" disabled class="input" style="background:#f8fafc" /></div>
-                <div class="field"><label>পরিমাণ</label><input type="number" name="qty_${idx}" value="${it.qty}" class="input" /></div>
-                <div class="field"><label>দর (৳)</label><input type="number" name="price_${idx}" value="${it.price}" class="input" /></div>
-              </div>
-            `).join('')}
-            <div class="field"><label>নগদ জমা (৳)</label><input type="number" name="paid" value="${ord.paid || 0}" class="input" /></div>
-            <button type="button" data-action="save-edit-memo" data-id="${ord.id}" class="btn btn-indigo w-full">পরিবর্তন সংরক্ষণ করুন</button>
-          </div></form></div>`;
-        }
-      }
-      if (state.statementShopId) {
-        const shop = state.data.shops.find(s => s.id === state.statementShopId);
-        if (shop) {
-          const ledger = buildCustomerLedger(shop.id);
-          const wa = formatWaPhone(shop.phone);
-          const dueMsg = `আসসালামু আলাইকুম, ${state.data.settings.businessName} থেকে আপনার বর্তমান বকেয়া ${formatCurrency(shop.due)}। অনুগ্রহ করে পরিশোধ করুন।`;
-          html += `<div class="modal-backdrop"><div class="modal-box"><div class="modal-head no-print"><span>খাতা লেজার — ${escapeHtml(shop.shopName)}</span><button data-action="close-statement" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
-            <div><strong>${escapeHtml(shop.shopName)}</strong> (${escapeHtml(shop.phone)})<div class="page-sub">আইডি: ${escapeHtml(shop.id)} • বর্তমান বকেয়া: <strong style="color:#be123c">${formatCurrency(shop.due)}</strong></div></div>
-            <div class="card-flush table-wrap">
-              <table><thead><tr><th>তারিখ</th><th>বিবরণ</th><th style="text-align:right">লেনদেন</th><th style="text-align:right">জের</th></tr></thead>
-              <tbody>
-                ${ledger.rows.length===0 ? `<tr><td colspan="4" class="empty-state">কোনো লেনদেন নেই।</td></tr>` : ledger.rows.map(r=>`<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.label)}</td><td style="text-align:right;color:${r.delta<0?'#15803d':'#be123c'};font-weight:700">${r.delta<0?'-':'+'}${formatCurrency(Math.abs(r.delta))}</td><td style="text-align:right;font-weight:800">${formatCurrency(r.balance)}</td></tr>`).join('')}
-              </tbody></table>
-            </div>
-            <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
-              <button data-action="pdf-statement" data-id="${shop.id}" class="btn btn-green btn-sm">লেজার PDF</button>
-              <button data-action="share-pdf-statement" data-id="${shop.id}" class="btn btn-indigo btn-sm">শেয়ার / প্রিন্ট (APK)</button>
-              ${shop.phone ? `<a href="sms:${escapeHtml(shop.phone)}?body=${encodeURIComponent(dueMsg)}" class="btn btn-blue btn-sm">SMS তাগাদা</a>` : ''}
-              ${wa ? `<a href="https://wa.me/${escapeHtml(wa)}?text=${encodeURIComponent(dueMsg)}" target="_blank" rel="noopener" class="btn btn-green btn-sm">WhatsApp</a>` : ''}
-              <button data-action="close-statement" class="btn btn-light btn-sm">বন্ধ</button>
-            </div>
-          </div></div></div>`;
-        }
+      for (const k of ['invoiceOrderId', 'statementShopId', 'supplierLedgerCompany', 'barcodeModalOpen']) {
+        if (state[k]) { state[k] = k === 'barcodeModalOpen' ? false : null; render(); return; }
       }
       if (state.modal) { state.modal = null; render(); return; }
       if (state.lowStockOpen) { state.lowStockOpen = false; render(); return; }
@@ -1325,13 +1241,18 @@
         goBack();
       }
     });
+// এই মেমো থেকে বকেয়ায় সমন্বয় করা ফেরতের মোট
+function orderReturned(orderId) {
+return (state.data.returns || []).filter(r => r.orderId === orderId && r.adjustType !== 'cash').reduce((t, r) => t + Number(r.amount || 0), 0);
+}
+
 
     function buildCustomerLedger(shopId) {
       const shop = state.data.shops.find(s => s.id === shopId);
       if (!shop) return { rows: [], currentDue: 0 };
       const tx = [];
-      state.data.orders.filter(o => o.shopId === shopId).forEach(o => {
-        const dAmt = Math.max(0, Number(o.total || 0) - Number(o.paid || 0));
+      state.data.orders.filter(o => o.shopId === shopId && o.status !== 'অপেক্ষমাণ').forEach(o => {
+        const dAmt = Math.max(0, Number(o.total || 0) + orderReturned(o.id) - Number(o.paid || 0));
         tx.push({ date: o.date || '', kind: 'order', label: `${o.id} (বিল: ${formatCurrency(o.total)}, জমা: ${formatCurrency(o.paid)})`, delta: dAmt, sortKey: (o.date || '') + '-1-' + o.id });
       });
       state.data.collections.filter(c => c.shopId === shopId && c.txType !== 'Debit').forEach(c => {
@@ -1604,7 +1525,7 @@
       const name = (fd.get('name') || '').trim();
       const phone = (fd.get('phone') || '').trim();
       if (!shopName || !phone) { showToast('দোকানের নাম ও মোবাইল নম্বর লিখুন', 'error'); return; }
-      const id = (fd.get('id') || '').trim() || ('CUS-' + Date.now().toString().slice(-4));
+      const id = (fd.get('id') || '').trim() || ('CUS-' + Date.now().toString().slice(-8));
       const existing = state.data.shops.find(x => x.id === id);
       const dueVal = toEnNum(fd.get('due') || 0);
       const oldDueVal = existing ? Number(existing.oldDue ?? existing.due ?? 0) : dueVal;
@@ -1793,7 +1714,7 @@
           updated++;
         } else {
           state.data.products.unshift({
-            id: 'PRD-' + Date.now().toString().slice(-4) + Math.floor(Math.random() * 90 + 10),
+            id: 'PRD-' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 90 + 10),
             company: it.company, category: 'অন্যান্য', name: it.name,
             sku: it.sku || ('SKU-' + Math.floor(Math.random() * 900 + 100)),
             costPrice: it.costPrice, tpRate: it.costPrice,
@@ -1882,7 +1803,7 @@
           updated++;
         } else {
           state.data.products.unshift({
-            id: 'PRD-' + Date.now().toString().slice(-4) + Math.floor(Math.random() * 90 + 10),
+            id: 'PRD-' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 90 + 10),
             company, category: 'অন্যান্য', name,
             sku: sku || ('SKU-' + Math.floor(Math.random() * 900 + 100)),
             costPrice: costPrice, tpRate: costPrice,
@@ -1983,7 +1904,7 @@
       const costPrice = toEnNum(fd.get('costPrice'));
       const price = toEnNum(fd.get('price'));
       if (!name || price <= 0) { showToast('পণ্যের নাম ও বিক্রয় রেট লিখুন', 'error'); return; }
-      const id = (fd.get('id') || '').trim() || ('PRD-' + Date.now().toString().slice(-4));
+      const id = (fd.get('id') || '').trim() || ('PRD-' + Date.now().toString().slice(-8));
       const obj = {
         id,
         company: fd.get('company') || DEFAULT_COMPANIES[0],
@@ -2018,7 +1939,7 @@
       const name = (fd.get('name') || '').trim();
       const phone = (fd.get('phone') || '').trim();
       if (!name || !phone) { showToast('এসআরের নাম ও ফোন নম্বর লিখুন', 'error'); return; }
-      const id = (fd.get('id') || '').trim() || ('SR-' + Date.now().toString().slice(-4));
+      const id = (fd.get('id') || '').trim() || ('SR-' + Date.now().toString().slice(-8));
       const obj = { id, name, phone, route: (fd.get('route') || '').trim(), pin: (fd.get('pin') || '1234').trim() || '1234', target: toEnNum(fd.get('target') || 200000), commissionPct: toEnNum(fd.get('commissionPct') || 2), baseSalary: toEnNum(fd.get('baseSalary') || 0) };
       const idx = state.data.srs.findIndex(x => x.id === id);
       if (idx !== -1) state.data.srs[idx] = obj;
@@ -2180,16 +2101,32 @@
       </div>`;
     }
 
+    const isSale = o => o.status !== 'অপেক্ষমাণ';
+    // ফেরত মাল লাভের হিসাব থেকে বাদ (মেমোর বাকি-সমন্বয় ফেরত বিক্রয় থেকে আগেই কাটা থাকে)
+    function returnAdjust(match, company) {
+      let sales = 0, cost = 0;
+      (state.data.returns || []).filter(r => match(r.date) && (!company || r.company === company)).forEach(r => {
+        const o = r.orderId && state.data.orders.find(x => x.id === r.orderId);
+        if (!o || r.adjustType === 'cash') sales += Number(r.amount || 0);
+        if (r.retType === 'good') {
+          const it = o && (o.items || []).find(x => x.productId === r.productId);
+          const p = state.data.products.find(x => x.id === r.productId);
+          cost += Number(r.qty || 0) * (it ? Number(it.costPrice || 0) : p ? prodBuy(p) : 0);
+        }
+      });
+      return { sales, cost };
+    }
+
     function renderDashboard() {
       const D = state.data, tDay = todayStr(), mon = monthPrefix(), yr = yearPrefix(), e = escapeHtml, fc = formatCurrency;
       const sum = (a, f) => a.reduce((s, x) => s + Number(f(x) || 0), 0);
       const cogs = o => sum(o.items || [], it => Number(it.costPrice || 0) * Number(it.qty || 0));
-      const ordIn = p => D.orders.filter(o => (o.date || '').startsWith(p));
+      const ordIn = p => D.orders.filter(o => isSale(o) && (o.date || '').startsWith(p));
       const colIn = p => sum(D.collections.filter(c => (c.date || '').startsWith(p) && c.txType !== 'Debit'), c => c.amount) + sum(ordIn(p).filter(o => o.saleType === 'retail'), o => o.paid);
       const expIn = p => sum(D.expenses || [], x => (x.date || '').startsWith(p) ? x.amount : 0);
       const purIn = p => sum(D.purchases || [], x => (x.date || '').startsWith(p) ? x.totalCost : 0);
       const dayO = ordIn(tDay), monO = ordIn(mon), yrO = ordIn(yr);
-      const profitOf = (ords, p) => sum(ords, o => o.total) - sum(ords, cogs) - expIn(p);
+      const profitOf = (ords, p) => { const ra = returnAdjust(d => (d || '').startsWith(p)); return sum(ords, o => o.total) - ra.sales - (sum(ords, cogs) - ra.cost) - expIn(p); };
       const totalDue = sum(D.shops, s => s.due), st = getStockStats(), sup = getSupplierPayableStats();
       const bc = getBankAndCashStats();
 
@@ -2366,7 +2303,7 @@
     function renderCompanyScreen(companyName, title) {
       const prods = state.data.products.filter(p => p.company === companyName);
       const gs = getStockStats(companyName);
-      const compOrds = state.data.orders.filter(o => (o.items || []).some(it => it.company === companyName));
+      const compOrds = state.data.orders.filter(o => isSale(o) && (o.items || []).some(it => it.company === companyName));
       let sales = 0, cost = 0;
       compOrds.forEach(o => (o.items || []).forEach(it => {
         if (it.company === companyName) {
@@ -2374,7 +2311,8 @@
           cost += Number(it.costPrice || 0) * Number(it.qty || 0);
         }
       }));
-      const profit = sales - cost;
+      const ra = returnAdjust(() => true, companyName);
+      const profit = sales - ra.sales - (cost - ra.cost);
       const pct = sales > 0 ? ((profit / sales) * 100).toFixed(1) : '0.0';
       return `
         <div class="page-header">
@@ -2403,7 +2341,7 @@
       let html = '';
       if (state.printPreview) {
         const prp = state.printPreview;
-        html += `<div class="modal-backdrop"><div class="modal-box" style="max-width:740px"><div class="modal-head" style="background:#0f766e"><span>🖨️ ${escapeHtml(prp.title)}</span><button type="button" data-action="close-print-preview" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
+        html += `<div class="modal-backdrop hs-preview"><div class="modal-box" style="max-width:740px"><div class="modal-head" style="background:#0f766e"><span>🖨️ ${escapeHtml(prp.title)}</span><button type="button" data-action="close-print-preview" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button type="button" data-action="close-print-preview" class="btn btn-light btn-sm">← ফিরে যান</button>
             <button type="button" data-action="exec-native-print" class="btn btn-dark btn-sm">🖨️ প্রিন্ট / Save as PDF</button>
@@ -2414,7 +2352,7 @@
 
       if (state.pdfPreview) {
         const pv = state.pdfPreview;
-        html += `<div class="modal-backdrop"><div class="modal-box"><div class="modal-head"><span>${escapeHtml(pv.title)}</span><button type="button" data-action="close-pdf-preview" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
+        html += `<div class="modal-backdrop hs-preview"><div class="modal-box"><div class="modal-head"><span>${escapeHtml(pv.title)}</span><button type="button" data-action="close-pdf-preview" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
           <div style="background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700">✅ ডকুমেন্টটি অ্যাপের ভল্টে সেভ আছে। ফোনে সেভ করতে <strong>প্রিন্ট → Save as PDF</strong> অথবা <strong>সেভ / শেয়ার</strong> ব্যবহার করুন।</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" data-action="close-pdf-preview" class="btn btn-light btn-sm">← ফিরে যান</button>
@@ -2756,10 +2694,10 @@ if (state.lowStockOpen) {
         html += `<div class="modal-backdrop"><div class="modal-box" style="max-width:720px"><div class="modal-head"><span>বারকোড লেবেল প্রিন্ট (Amar Solutions POS)</span><button type="button" data-action="close-barcode-modal" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <select id="barcode-comp-filter" class="input" style="max-width:220px"><option value="All">সব কোম্পানি (${state.data.products.length})</option>${state.data.companies.map(c=>`<option value="${escapeHtml(c)}" ${bf===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}</select>
-            <button type="button" onclick="window.print()" class="btn btn-dark btn-sm">প্রিন্ট করুন</button>
+            <button type="button" data-action="print-barcodes" class="btn btn-dark btn-sm">প্রিন্ট করুন</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;max-height:420px;overflow-y:auto;padding:4px">
-            ${bProds.length===0?'<p class="empty-state">কোনো পণ্য নেই।</p>':bProds.slice(0,60).map(p=>{
+            ${bProds.length===0?'<p class="empty-state">কোনো পণ্য নেই।</p>':bProds.map(p=>{
               const code = p.sku || p.id.slice(-8).toUpperCase();
               return `<div style="border:1px dashed #94a3b8;border-radius:8px;padding:8px;text-align:center;background:#fff">
                 <div style="font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.name)}</div>
@@ -3268,13 +3206,14 @@ if (state.lowStockOpen) {
         `;
       } else if (state.tab === 'reports') {
         const p = state.reportPeriod, mD = (d) => p==='today'?d===todayStr():p==='month'?String(d||'').startsWith(monthPrefix()):p==='year'?String(d||'').startsWith(yearPrefix()):true;
-        const ords = state.data.orders.filter(o => mD(o.date));
+        const ords = state.data.orders.filter(o => isSale(o) && mD(o.date));
         const sal = ords.reduce((s, o) => s + o.total, 0);
         const col = state.data.collections.filter(c => c.txType!=='Debit' && mD(c.date)).reduce((s, c) => s + c.amount, 0) + ords.filter(o=>o.saleType==='retail').reduce((s,o)=>s+Number(o.paid||0),0);
         const exp = state.data.expenses.filter(e => mD(e.date)).reduce((s, e) => s + Number(e.amount||0), 0);
         const ret = (state.data.returns||[]).filter(r => mD(r.date)).reduce((s, r) => s + Number(r.amount||0), 0);
         const cogs = ords.reduce((s, o) => s + (o.items||[]).reduce((a, it) => a + Number(it.costPrice||0)*it.qty, 0), 0);
-        const netPr = sal - cogs - exp;
+        const ra = returnAdjust(mD);
+        const netPr = sal - ra.sales - (cogs - ra.cost) - exp;
         const prPct = sal > 0 ? ((netPr / sal) * 100).toFixed(1) : '0.0';
         const stStats = getStockStats();
         body = `
@@ -3691,7 +3630,7 @@ if (state.lowStockOpen) {
             updatedCount++;
           } else {
             state.data.products.unshift({
-              id: 'PRD-' + Date.now().toString().slice(-4) + Math.floor(Math.random() * 90 + 10),
+              id: 'PRD-' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 90 + 10),
               company: itemComp, category: 'অন্যান্য', name: it.name.trim(), sku: '',
               costPrice: br, tpRate: br, sellRate: sr, price: sr,
               stock: q, minStock: 10, unit: 'পিস'
@@ -3700,7 +3639,7 @@ if (state.lowStockOpen) {
           }
         }
         state.data.purchases.unshift({
-          id: 'ক্রয়-' + Date.now().toString().slice(-4),
+          id: 'ক্রয়-' + Date.now().toString().slice(-8),
           date: dt,
           company: comp,
           totalCost: Math.round(totalCost),
@@ -3740,7 +3679,7 @@ if (state.lowStockOpen) {
           const fromG = p.godown || 'মূল গুদাম';
           p.godown = toG;
           state.data.stockTransfers = state.data.stockTransfers || [];
-          state.data.stockTransfers.unshift({ id: 'TR-'+Date.now().toString().slice(-4), date: todayStr(), productName: p.name, from: fromG, to: toG });
+          state.data.stockTransfers.unshift({ id: 'TR-'+Date.now().toString().slice(-8), date: todayStr(), productName: p.name, from: fromG, to: toG });
           addAudit(`গুদাম স্থানান্তর: ${p.name} (${fromG} → ${toG})`);
           persistAndSync(); showToast(`${p.name} → ${toG}-এ স্থানান্তর হয়েছে!`); render();
         }
@@ -3754,7 +3693,7 @@ if (state.lowStockOpen) {
         const sr = (state.data.srs || []).find(s => s.id === fd.get('srId'));
         if (!sr) return;
         state.data.attendance = state.data.attendance || [];
-        state.data.attendance.unshift({ id: 'AT-'+Date.now().toString().slice(-4), date: todayStr(), srId: sr.id, srName: sr.name, status: fd.get('status') || 'উপস্থিত' });
+        state.data.attendance.unshift({ id: 'AT-'+Date.now().toString().slice(-8), date: todayStr(), srId: sr.id, srName: sr.name, status: fd.get('status') || 'উপস্থিত' });
         persistAndSync(); showToast(`${sr.name}: ${fd.get('status')} সেভ হয়েছে!`); render();
       }
       else if (a === 'save-salary') {
@@ -3763,7 +3702,7 @@ if (state.lowStockOpen) {
         const amt = toEnNum(fd.get('amount'));
         if (!sr || amt <= 0) { showToast('সঠিক টাকা লিখুন', 'error'); return; }
         state.data.salaryLogs = state.data.salaryLogs || [];
-        state.data.salaryLogs.unshift({ id: 'SAL-'+Date.now().toString().slice(-4), date: todayStr(), srId: sr.id, srName: sr.name, amount: amt });
+        state.data.salaryLogs.unshift({ id: 'SAL-'+Date.now().toString().slice(-8), date: todayStr(), srId: sr.id, srName: sr.name, amount: amt });
         state.data.expenses.unshift({ date: todayStr(), category: 'কর্মী বেতন', amount: amt });
         addAudit(`বেতন প্রদান: ${sr.name} (${amt} টাকা)`);
         persistAndSync(); showToast('বেতন প্রদান সেভ হয়েছে!'); render();
@@ -3787,7 +3726,7 @@ if (state.lowStockOpen) {
         const groups = Object.keys(byGroup);
         const grandTotal = items.reduce((s,it)=>s+it.qty*it.price,0);
         let remPaid = Math.min(toEnNum(fd.get('paid')), grandTotal);
-        const baseTs = Date.now().toString().slice(-4);
+        const baseTs = Date.now().toString().slice(-8);
         let firstId = '';
         groups.forEach((g, gi) => {
           const gItems = byGroup[g];
@@ -3816,7 +3755,7 @@ if (state.lowStockOpen) {
         const due = Math.max(0, Number(ord.total || 0) - paid);
         (ord.items || []).forEach(it => { const p = state.data.products.find(x => x.id === it.productId); if (p) p.stock = Math.max(0, Number(p.stock || 0) - Number(it.qty || 0)); });
         const shop = state.data.shops.find(s => s.id === ord.shopId);
-        if (shop) shop.due = Number(shop.due || 0) + due;
+        if (shop) { shop.due = Number(shop.due || 0) + due; shop.newDue = Number(shop.newDue || 0) + due; }
         ord.paid = paid; ord.due = due; ord.status = 'অনুমোদিত';
         state.invoiceOrderId = ord.id;
         addAudit(`অর্ডার অনুমোদন: ${ord.id} (নগদ: ${paid}, বাকি: ${due})`);
@@ -3829,7 +3768,7 @@ if (state.lowStockOpen) {
         const f = document.getElementById('instant-retail-form'); if (!f) return;
         const fd = new FormData(f), nm = (fd.get('itemName')||'').trim(), tot = toEnNum(fd.get('totalAmt'));
         if (!nm || tot<=0) { showToast('নাম ও টাকা লিখুন', 'error'); return; }
-        const id = 'মেমো-' + Date.now().toString().slice(-4);
+        const id = 'মেমো-' + Date.now().toString().slice(-8);
         state.data.orders.unshift({ id, date: todayStr(), saleType: 'retail', retailCustomer: (fd.get('buyerName')||'').trim()||'খুচরা ক্রেতা', items: [{name: nm, qty: toEnNum(fd.get('qty')||1), price: tot}], total: tot, paid: tot, due: 0, status: 'সম্পন্ন' });
         state.invoiceOrderId = id; persistAndSync(); showToast('খুচরা মেমো তৈরি হয়েছে!'); render();
       }
@@ -3884,7 +3823,7 @@ if (state.lowStockOpen) {
       else if (a === 'cancel-prod-import') { state.prodImportPreview = null; render(); }
       else if (a === 'open-barcode-modal') { state.barcodeModalOpen = true; render(); }
       else if (a === 'close-barcode-modal') { state.barcodeModalOpen = false; render(); }
-      else if (a === 'set-returns-subtab') { state.returnsSubTab = el.dataset.sub || 'sales'; render(); }
+      else if (a === 'set-returns-subtab') { state.returnsSubTab = btn.dataset.sub || 'sales'; render(); }
       else if (a === 'save-purchase-return') {
         const f = document.getElementById('purchase-return-form'); if (!f) return;
         const fd = new FormData(f);
@@ -3898,17 +3837,17 @@ if (state.lowStockOpen) {
         p.stock = Math.max(0, Number(p.stock || 0) - q);
         if (!Array.isArray(state.data.purchaseReturns)) state.data.purchaseReturns = [];
         state.data.purchaseReturns.unshift({
-          id: 'PR-' + Date.now().toString().slice(-4), date: todayStr(), company: comp,
+          id: 'PR-' + Date.now().toString().slice(-8), date: todayStr(), company: comp,
           productId: p.id, productName: p.name, qty: q, unitPrice: up, amount: amt,
           adjustType, note: (fd.get('note') || '').trim()
         });
         addAudit(`পারচেজ রিটার্ন: ${comp} — ${p.name} (${q}টি, ${amt} টাকা)`);
         saveData(); render(); showToast('পারচেজ রিটার্ন সম্পন্ন হয়েছে', 'success');
       }
-      else if (a === 'open-supplier-ledger') { state.supplierLedgerCompany = el.dataset.company || null; render(); }
+      else if (a === 'open-supplier-ledger') { state.supplierLedgerCompany = btn.dataset.company || null; render(); }
       else if (a === 'close-supplier-ledger') { state.supplierLedgerCompany = null; render(); }
       else if (a === 'pdf-supplier-ledger') {
-        const comp = el.dataset.company;
+        const comp = btn.dataset.company;
         const sp = getSupplierPayableStats();
         const st = sp.byCompany[comp] || { purchased: 0, paid: 0, returned: 0, due: 0 };
         const rows = [];
@@ -3969,7 +3908,7 @@ if (state.lowStockOpen) {
         const adjustType = fd.get('adjustType') || 'due';
         if (retType === 'good') p.stock = Number(p.stock || 0) + q;
         if (adjustType === 'due') s.due = Math.max(0, Number(s.due || 0) - amt);
-        const rid = 'ফেরত-' + Date.now().toString().slice(-4);
+        const rid = 'ফেরত-' + Date.now().toString().slice(-8);
         state.data.returns.unshift({
           id: rid, date: todayStr(), shopId: s.id, shopName: s.shopName,
           productId: p.id, productName: p.name, company: p.company,
@@ -3984,12 +3923,14 @@ if (state.lowStockOpen) {
         const cDate = (fd.get('date') || todayStr()).trim();
         if (!shop || amt<=0) { showToast('কাস্টমার ও জমার পরিমাণ লিখুন', 'error'); return; }
         const bucket = fd.get('dueBucket') || 'old';
-        shop.due = Math.max(0, Number(shop.due||0) - amt);
-        if (bucket === 'old') shop.oldDue = Math.max(0, Number(shop.oldDue ?? shop.due) - amt);
+        const prevDue = Number(shop.due||0);
+        shop.due = Math.max(0, prevDue - amt);
+        if (bucket === 'old') shop.oldDue = Math.max(0, Number(shop.oldDue ?? prevDue) - amt);
         else shop.newDue = Math.max(0, Number(shop.newDue || 0) - amt);
-        state.data.collections.unshift({ id: 'জমা-'+Date.now().toString().slice(-4), date: cDate, shopId: shop.id, group: shop.group || '', dueBucket: bucket, txRef: (fd.get('txRef')||'').trim(), amount: amt, method: fd.get('method')||'নগদ টাকা' });
+        state.data.collections.unshift({ id: 'জমা-'+Date.now().toString().slice(-8), date: cDate, shopId: shop.id, group: shop.group || '', dueBucket: bucket, txRef: (fd.get('txRef')||'').trim(), amount: amt, method: fd.get('method')||'নগদ টাকা' });
         state.lastSmsText = renderSmsText(shop, amt, cDate); state.lastSmsPhone = shop.phone; state.lastSmsDate = cDate;
         addAudit(`টাকা জমা: ${shop.shopName} (${amt}, তারিখ: ${cDate})`);
+        persistAndSync();
         sendSmsViaGateway(shop.phone, state.lastSmsText, shop.shopName, cDate);
         showToast('টাকা জমা হয়েছে ও এসএমএস তৈরি!'); render();
       }
@@ -3997,7 +3938,10 @@ if (state.lowStockOpen) {
         const pc = (state.data.pendingCollections||[]).find(x=>x.id===btn.dataset.id); if (!pc) return;
         const shop = state.data.shops.find(s=>s.id===pc.shopId);
         if (shop && !state.data.collections.some(c=>c.id===pc.id)) {
-          shop.due = Math.max(0, Number(shop.due||0) - Number(pc.amount||0));
+          const prevDue = Number(shop.due||0), paidAmt = Number(pc.amount||0);
+          shop.due = Math.max(0, prevDue - paidAmt);
+          if (pc.dueBucket === 'new') shop.newDue = Math.max(0, Number(shop.newDue||0) - paidAmt);
+          else shop.oldDue = Math.max(0, Number(shop.oldDue ?? prevDue) - paidAmt);
           state.data.collections.unshift({ ...pc, txType: 'Credit' });
           state.lastSmsText = renderSmsText(shop, pc.amount, pc.date); state.lastSmsPhone = shop.phone; state.lastSmsDate = pc.date;
           sendSmsViaGateway(shop.phone, state.lastSmsText, shop.shopName, pc.date);
@@ -4013,7 +3957,7 @@ if (state.lowStockOpen) {
         const tot = toEnNum(fd.get('totalCost'));
         if (tot <= 0) { showToast('মালের মোট টাকা লিখুন', 'error'); return; }
         state.data.purchases.unshift({
-          id: 'ক্রয়-' + Date.now().toString().slice(-4),
+          id: 'ক্রয়-' + Date.now().toString().slice(-8),
           date: fd.get('date') || todayStr(),
           company: fd.get('company') || DEFAULT_COMPANIES[0],
           totalCost: tot,
@@ -4026,14 +3970,14 @@ if (state.lowStockOpen) {
       else if (a === 'save-purchase') {
         const f = document.getElementById('purchase-form'); if (!f) return; const fd = new FormData(f);
         const p = state.data.products.find(x=>x.id===fd.get('productId')), q = Math.max(1, toEnNum(fd.get('qty')));
-        if (p) { p.stock = Number(p.stock||0) + q; state.data.purchases.unshift({id:'স্টক-'+Date.now().toString().slice(-4), date:todayStr(), company:p.company, productName:p.name, qty:q, totalCost:toEnNum(fd.get('totalCost'))}); persistAndSync(); showToast('ক্রয় ও স্টক যোগ হয়েছে!'); render(); }
+        if (p) { p.stock = Number(p.stock||0) + q; state.data.purchases.unshift({id:'স্টক-'+Date.now().toString().slice(-8), date:todayStr(), company:p.company, productName:p.name, qty:q, totalCost:toEnNum(fd.get('totalCost'))}); persistAndSync(); showToast('ক্রয় ও স্টক যোগ হয়েছে!'); render(); }
       }
       else if (a === 'save-expense') {
         const f = document.getElementById('expense-form'); if (!f) return; const fd = new FormData(f);
         const amt = toEnNum(fd.get('amount')); const cat = fd.get('category')||'অন্যান্য';
         if (amt>0) {
           if (cat === 'ব্যক্তিগত উত্তোলন') {
-            state.data.drawings.unshift({id:'DR-'+Date.now().toString().slice(-4), date:todayStr(), category:cat, amount:amt});
+            state.data.drawings.unshift({id:'DR-'+Date.now().toString().slice(-8), date:todayStr(), category:cat, amount:amt});
             addAudit(`মালিকের ব্যক্তিগত উত্তোলন: ${amt} টাকা`);
             persistAndSync(); showToast('ব্যক্তিগত উত্তোলন আলাদা খাতে সেভ হয়েছে!'); render();
           } else {
@@ -4045,7 +3989,7 @@ if (state.lowStockOpen) {
       else if (a === 'save-bank-acc') {
         const f = document.getElementById('bank-add-form'); if (!f) return; const fd = new FormData(f);
         const nm = (fd.get('bankName')||'').trim(); if (!nm) { showToast('ব্যাংকের নাম লিখুন', 'error'); return; }
-        state.data.banks.push({ id: 'BNK-'+Date.now().toString().slice(-4), bankName: nm, accountNo: (fd.get('accountNo')||'').trim(), balance: toEnNum(fd.get('balance')||0) });
+        state.data.banks.push({ id: 'BNK-'+Date.now().toString().slice(-8), bankName: nm, accountNo: (fd.get('accountNo')||'').trim(), balance: toEnNum(fd.get('balance')||0) });
         persistAndSync(); showToast('ব্যাংক অ্যাকাউন্ট যোগ হয়েছে!'); render();
       }
       else if (a === 'save-bank-tx') {
@@ -4053,14 +3997,14 @@ if (state.lowStockOpen) {
         const b = state.data.banks.find(x=>x.id===fd.get('bankId')); const amt = toEnNum(fd.get('amount')); const tp = fd.get('txType')||'জমা';
         if (!b || amt<=0) { showToast('ব্যাংক ও সঠিক টাকা দিন', 'error'); return; }
         b.balance = tp === 'জমা' ? Number(b.balance||0) + amt : Math.max(0, Number(b.balance||0) - amt);
-        state.data.bankTx.unshift({ id: 'BTX-'+Date.now().toString().slice(-4), date: todayStr(), bankId: b.id, bankName: b.bankName, txType: tp, amount: amt, note: (fd.get('note')||'').trim() });
+        state.data.bankTx.unshift({ id: 'BTX-'+Date.now().toString().slice(-8), date: todayStr(), bankId: b.id, bankName: b.bankName, txType: tp, amount: amt, note: (fd.get('note')||'').trim() });
         persistAndSync(); showToast('ব্যাংক লেনদেন সম্পন্ন!'); render();
       }
       else if (a === 'save-cheque') {
         const f = document.getElementById('cheque-form'); if (!f) return; const fd = new FormData(f);
         const amt = toEnNum(fd.get('amount')); const party = (fd.get('party')||'').trim();
         if (!party || amt<=0) { showToast('নাম ও চেকের টাকা লিখুন', 'error'); return; }
-        state.data.cheques.unshift({ id: 'CHQ-'+Date.now().toString().slice(-4), date: fd.get('date')||todayStr(), kind: fd.get('kind')||'গ্রহণ', party, chequeNo: (fd.get('chequeNo')||'').trim(), amount: amt, status: 'অপেক্ষমাণ' });
+        state.data.cheques.unshift({ id: 'CHQ-'+Date.now().toString().slice(-8), date: fd.get('date')||todayStr(), kind: fd.get('kind')||'গ্রহণ', party, chequeNo: (fd.get('chequeNo')||'').trim(), amount: amt, status: 'অপেক্ষমাণ' });
         persistAndSync(); showToast('চেক এন্ট্রি হয়েছে!'); render();
       }
       else if (a === 'cheque-status') {
@@ -4070,7 +4014,7 @@ if (state.lowStockOpen) {
       else if (a === 'save-delivery') {
         const f = document.getElementById('delivery-form'); if (!f) return; const fd = new FormData(f);
         const dm = (fd.get('deliveryMan')||'').trim(); if (!dm) { showToast('ডেলিভারি কর্মীর নাম দিন', 'error'); return; }
-        state.data.deliveries.unshift({ id: 'DEL-'+Date.now().toString().slice(-4), date: todayStr(), orderId: fd.get('orderId')||'', deliveryMan: dm, cost: toEnNum(fd.get('cost')||0), status: 'পথে আছে' });
+        state.data.deliveries.unshift({ id: 'DEL-'+Date.now().toString().slice(-8), date: todayStr(), orderId: fd.get('orderId')||'', deliveryMan: dm, cost: toEnNum(fd.get('cost')||0), status: 'পথে আছে' });
         persistAndSync(); showToast('ডেলিভারি চালান তৈরি হয়েছে!'); render();
       }
       else if (a === 'del-status') {
@@ -4127,7 +4071,8 @@ if (state.lowStockOpen) {
       else if (a === 'close-invoice') { state.invoiceOrderId = null; render(); }
       else if (a === 'open-statement') { state.statementShopId = btn.dataset.id; render(); }
       else if (a === 'close-statement') { state.statementShopId = null; render(); }
-      else if (a === 'print-now') window.print();
+      else if (a === 'print-now') hsPrintModal(btn);
+      else if (a === 'print-barcodes') hsPrintModal(btn);
       else if (a === 'cloud-push') pushToCloud(false, 'cloud');
       else if (a === 'cloud-pull') { syncUnsavedSettingsUrls(); pullFromCloud(false); }
       else if (a === 'drive-push') pushToCloud(false, 'drive');
@@ -4171,7 +4116,7 @@ if (state.lowStockOpen) {
         const lines = [
           { text: `তারিখ: ${todayStr()} | কোম্পানি: ${cf==='All'?'সব কোম্পানি':cf} | মোট: ${plist.length} পণ্য`, bold: true },
           '---',
-          ...(plist.length===0 ? [{text:'কোনো পণ্য নেই'}] : plist.slice(0,45).map((p,i)=>({text:`${i+1}. ${p.name} (${p.unit||'পিস'}) — বিক্রয় দর: ${formatCurrency(prodSell(p))}`})))
+          ...(plist.length===0 ? [{text:'কোনো পণ্য নেই'}] : plist.map((p,i)=>({text:`${i+1}. ${p.name} (${p.unit||'পিস'}) — বিক্রয় দর: ${formatCurrency(prodSell(p))}`})))
         ];
         downloadCanvasPdf(state.data.settings.businessName, 'পাইকারি রেট লিস্ট', lines, `Price-List-${todayStr()}.pdf`, a === 'share-pdf-pricelist');
       }
@@ -4184,7 +4129,7 @@ if (state.lowStockOpen) {
         if (!s || !p) { showToast('কাস্টমার ও পণ্য নির্বাচন করুন', 'error'); return; }
         const deduct = Boolean(fd.get('deductStock'));
         if (deduct) p.stock = Math.max(0, Number(p.stock || 0) - q);
-        state.data.warranties.unshift({ id: 'WR-' + Date.now().toString().slice(-4), date: todayStr(), shopId: s.id, shopName: s.shopName, productId: p.id, productName: p.name, qty: q, note: (fd.get('note')||'').trim(), deductStock: deduct, claimStatus: 'কোম্পানিতে বাকি' });
+        state.data.warranties.unshift({ id: 'WR-' + Date.now().toString().slice(-8), date: todayStr(), shopId: s.id, shopName: s.shopName, productId: p.id, productName: p.name, qty: q, note: (fd.get('note')||'').trim(), deductStock: deduct, claimStatus: 'কোম্পানিতে বাকি' });
         addAudit(`ওয়ারেন্টি বদল: ${s.shopName} — ${p.name} (${q}টি)`);
         persistAndSync(); showToast('ওয়ারেন্টি রিপ্লেসমেন্ট সেভ হয়েছে!'); render();
       }
@@ -4223,7 +4168,7 @@ if (state.lowStockOpen) {
         const s = state.data.shops.find(x=>x.id===btn.dataset.id);
         if (s) {
           const ledger = buildCustomerLedger(s.id);
-          const rows = ledger.rows.slice(-20).map(r => ({
+          const rows = ledger.rows.map(r => ({
             text: `${r.date} | ${r.label} | ${r.delta<0?'-':'+'}${formatCurrency(Math.abs(r.delta))} | জের: ${formatCurrency(r.balance)}`,
             color: r.delta < 0 ? '#15803d' : '#1e293b'
           }));
@@ -4251,7 +4196,7 @@ if (state.lowStockOpen) {
           ord.due = Math.max(0, Number(ord.total || 0) - Number(ord.paid || 0));
           s.due = Math.max(0, Number(s.due || 0) - amt);
         }
-        const rid = 'ফেরত-' + Date.now().toString().slice(-4);
+        const rid = 'ফেরত-' + Date.now().toString().slice(-8);
         state.data.returns.unshift({
           id: rid, orderId: ord.id, date: todayStr(), shopId: s.id, shopName: s.shopName,
           productId: p ? p.id : '', productName: p ? p.name : 'মেমো পণ্য', company: p ? p.company : '',
@@ -4265,6 +4210,7 @@ if (state.lowStockOpen) {
       else if (a === 'save-edit-memo') {
         const ord = state.data.orders.find(o => o.id === btn.dataset.id);
         const f = document.getElementById('edit-memo-form'); if (!ord || !f) return;
+        if (ord.status === 'অপেক্ষমাণ') { showToast('আগে অর্ডারটি অনুমোদন করুন', 'error'); return; }
         const fd = new FormData(f);
         const oldDue = Math.max(0, Number(ord.total || 0) - Number(ord.paid || 0));
         let newTotal = 0;
@@ -4277,6 +4223,7 @@ if (state.lowStockOpen) {
           it.qty = nq; it.price = np;
           newTotal += nq * np;
         });
+        newTotal = Math.max(0, newTotal - orderReturned(ord.id));
         const newPaid = Math.max(0, toEnNum(fd.get('paid')));
         const newDue = Math.max(0, newTotal - newPaid);
         ord.total = newTotal; ord.paid = newPaid; ord.due = newDue;
@@ -4289,6 +4236,11 @@ if (state.lowStockOpen) {
         const idx = state.data.orders.findIndex(o => o.id === btn.dataset.id);
         if (idx >= 0) {
           const ord = state.data.orders[idx];
+          if (ord.status === 'অপেক্ষমাণ') { showToast('এটি অপেক্ষমাণ অর্ডার—অর্ডার তালিকা থেকে বাতিল করুন', 'error'); return; }
+          // এই মেমোর ফেরতে যে মাল স্টকে উঠেছিল তা বাদ, ফেরতের রেকর্ডও বাতিল
+          const linked = (state.data.returns || []).filter(r => r.orderId === ord.id);
+          linked.forEach(r => { const p = state.data.products.find(x => x.id === r.productId); if (p && r.retType === 'good') p.stock = Number(p.stock || 0) - Number(r.qty || 0); });
+          state.data.returns = (state.data.returns || []).filter(r => r.orderId !== ord.id);
           (ord.items || []).forEach(it => {
             const p = state.data.products.find(x => x.id === it.productId || x.name === it.name);
             if (p) p.stock = Number(p.stock || 0) + Number(it.qty || 0);
@@ -4307,25 +4259,26 @@ if (state.lowStockOpen) {
         const company = fd.get('company') || 'অন্যান্য';
         const amt = toEnNum(fd.get('amount'));
         if (amt <= 0) { showToast('সঠিক টাকা লিখুন', 'error'); return; }
-        state.data.supplierPayments.unshift({ id: 'SP-' + Date.now().toString().slice(-4), date: todayStr(), company, amount: amt });
+        state.data.supplierPayments.unshift({ id: 'SP-' + Date.now().toString().slice(-8), date: todayStr(), company, amount: amt });
         addAudit(`মহাজন পরিশোধ: ${company} (${amt} টাকা)`);
         persistAndSync(); showToast('মহাজন বকেয়া পরিশোধ সেভ হয়েছে!'); render();
       }
       else if (a === 'pdf-report') {
         const p = state.reportPeriod, mD = (d) => p==='today'?d===todayStr():p==='month'?String(d||'').startsWith(monthPrefix()):p==='year'?String(d||'').startsWith(yearPrefix()):true;
-        const ords = state.data.orders.filter(o => mD(o.date));
+        const ords = state.data.orders.filter(o => isSale(o) && mD(o.date));
         const sal = ords.reduce((s, o) => s + o.total, 0);
-        const col = state.data.collections.filter(c => c.txType!=='Debit' && mD(c.date)).reduce((s, c) => s + c.amount, 0);
+        const col = state.data.collections.filter(c => c.txType!=='Debit' && mD(c.date)).reduce((s, c) => s + c.amount, 0) + ords.filter(o=>o.saleType==='retail').reduce((s,o)=>s+Number(o.paid||0),0);
         const exp = state.data.expenses.filter(e => mD(e.date)).reduce((s, e) => s + Number(e.amount||0), 0);
         const cogs = ords.reduce((s, o) => s + (o.items||[]).reduce((a, it) => a + Number(it.costPrice||0)*it.qty, 0), 0);
         const stStats = getStockStats();
+        const ra = returnAdjust(mD), netPr = sal - ra.sales - (cogs - ra.cost) - exp;
         const lines = [
           { text: `রিপোর্ট সময়কাল: ${p==='today'?'আজকের (দৈনিক)':p==='month'?'এই মাসের':'বার্ষিক'} (${todayStr()})`, bold: true },
           '---',
           { text: `মোট বিক্রয় (${ords.length} মেমো): ${formatCurrency(sal)}`, bold: true },
           { text: `মোট আদায়: ${formatCurrency(col)}`, color: '#15803d', bold: true },
           { text: `মোট খরচ: ${formatCurrency(exp)}`, color: '#be123c' },
-          { text: `নিট লাভ: ${formatCurrency(sal - cogs - exp)} (${sal > 0 ? (((sal - cogs - exp) / sal) * 100).toFixed(1) : '0.0'}%)`, color: '#1d4ed8', bold: true },
+          { text: `নিট লাভ: ${formatCurrency(netPr)} (${sal > 0 ? ((netPr / sal) * 100).toFixed(1) : '0.0'}%)`, color: '#1d4ed8', bold: true },
           '---',
           { text: `বর্তমান মোট স্টক মূল্য (কেনা): ${formatCurrency(stStats.buyVal)}`, bold: true }
         ];
