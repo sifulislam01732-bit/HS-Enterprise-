@@ -722,6 +722,7 @@
       barcodeFilterComp: 'All',
       confirmStep2: false,
       prodImportPreview: null,
+      printPreview: null,
       lastSmsText: '',
       lastSmsPhone: '',
       lastSmsDate: todayStr(),
@@ -989,7 +990,7 @@
         }
       }
       let ok = false;
-      if (isWebView && dataUri) {
+      if (isWebView && dataUri && !/\.pdf$/i.test(filename)) {
         try {
           const aWv = document.createElement('a');
           aWv.href = dataUri; aWv.download = filename; aWv.style.display = 'none';
@@ -1014,7 +1015,7 @@
           ok = true;
         } catch (_) {}
       }
-      if (!ok && dataUri) {
+      if (!ok && dataUri && !/\.pdf$/i.test(filename)) {
         try {
           const aB = document.createElement('a');
           aB.href = dataUri; aB.download = filename;
@@ -1112,32 +1113,27 @@
       showToast('এই ফোনে সরাসরি শেয়ার চলছে না—"ডাউনলোড" চাপুন', 'info'); return false;
     }
 
-    function printHtmlDocument(title, bodyHtml) {
-      const fullDoc = '<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>' + escapeHtml(title || 'Print') + '</title><style>@page{size:A4;margin:10mm}body{font-family:system-ui,-apple-system,sans-serif;color:#0f172a;margin:0;padding:12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}.n{text-align:right}img{display:block;width:100%;page-break-after:always}</style></head><body>' + bodyHtml + '</body></html>';
-      try {
-        const w = window.open('', '_blank');
-        if (w && w.document) {
-          w.document.open();
-          w.document.write(fullDoc);
-          w.document.close();
-          setTimeout(() => { try { w.focus(); w.print(); } catch (_) {} }, 500);
-          return true;
-        }
-      } catch (_) {}
+    function execNativePrintHtml(bodyHtml) {
       try {
         let root = document.getElementById('hs-print-root');
         if (!root) { root = document.createElement('div'); root.id = 'hs-print-root'; document.body.appendChild(root); }
         root.innerHTML = bodyHtml;
         document.body.classList.add('hs-printing');
         setTimeout(() => {
-          window.print();
+          try { window.print(); } catch (_) { showToast('প্রিন্ট চালু করা যায়নি—সেভ/শেয়ার ব্যবহার করুন', 'error'); }
           setTimeout(() => { document.body.classList.remove('hs-printing'); root.innerHTML = ''; }, 1500);
-        }, 300);
+        }, 250);
         return true;
       } catch (_) {
-        showToast('প্রিন্ট চালু করা যায়নি—PDF ডাউনলোড করে প্রিন্ট করুন', 'error');
+        showToast('প্রিন্ট চালু করা যায়নি', 'error');
         return false;
       }
+    }
+
+    function printHtmlDocument(title, bodyHtml) {
+      state.printPreview = { title: title || 'প্রিন্ট প্রিভিউ', html: bodyHtml };
+      render();
+      return true;
     }
 
     function hsPrintPdf() {
@@ -1157,6 +1153,22 @@
       } catch (_) { showToast('পিডিএফ তৈরি হয়নি', 'error'); }
     }
 
+    function buildPdfAndPreview(filename, cfg) {
+      const lines = [];
+      if (cfg && Array.isArray(cfg.summary)) {
+        cfg.summary.forEach(([k, v]) => lines.push({ text: k + ': ' + v, bold: true }));
+        lines.push('---');
+      }
+      if (cfg && Array.isArray(cfg.headers)) {
+        lines.push({ text: cfg.headers.join('  |  '), bold: true });
+        lines.push('---');
+      }
+      if (cfg && Array.isArray(cfg.rows)) {
+        cfg.rows.forEach(r => lines.push((r || []).join('  |  ')));
+      }
+      downloadCanvasPdf((cfg && cfg.title) || 'HS Enterprise', (cfg && cfg.sub) || filename, lines, filename, false);
+    }
+
     function goTab(nextTab) {
       if (nextTab && nextTab !== state.tab) {
         state.tabHistory.push(state.tab);
@@ -1169,6 +1181,8 @@
     }
 
     function goBack() {
+      if (state.printPreview) { state.printPreview = null; render(); return; }
+      if (state.pdfPreview) { state.pdfPreview = null; render(); return; }
       if (state.memoReturnOrderId) { state.memoReturnOrderId = null; render(); return; }
       if (state.editOrderId) { state.editOrderId = null; render(); return; }
       if (state.invoiceOrderId) {
@@ -2387,16 +2401,26 @@
 
     function renderModals() {
       let html = '';
+      if (state.printPreview) {
+        const prp = state.printPreview;
+        html += `<div class="modal-backdrop"><div class="modal-box" style="max-width:740px"><div class="modal-head" style="background:#0f766e"><span>🖨️ ${escapeHtml(prp.title)}</span><button type="button" data-action="close-print-preview" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" data-action="close-print-preview" class="btn btn-light btn-sm">← ফিরে যান</button>
+            <button type="button" data-action="exec-native-print" class="btn btn-dark btn-sm">🖨️ প্রিন্ট / Save as PDF</button>
+          </div>
+          <div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#fff;max-height:65vh;overflow:auto">${prp.html}</div>
+        </div></div></div>`;
+      }
+
       if (state.pdfPreview) {
         const pv = state.pdfPreview;
         html += `<div class="modal-backdrop"><div class="modal-box"><div class="modal-head"><span>${escapeHtml(pv.title)}</span><button type="button" data-action="close-pdf-preview" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
-          <div style="background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700">✅ ডকুমেন্টটি অ্যাপের ভল্টে সেভ আছে (সেটিংস → সংরক্ষিত ডকুমেন্ট)। ফোনে রাখতে "সেভ/শেয়ার" বা "ডাউনলোড" চাপুন।</div>
+          <div style="background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700">✅ ডকুমেন্টটি অ্যাপের ভল্টে সেভ আছে। ফোনে সেভ করতে <strong>প্রিন্ট → Save as PDF</strong> অথবা <strong>সেভ / শেয়ার</strong> ব্যবহার করুন।</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" data-action="pdf-share" class="btn btn-green btn-sm">সেভ / শেয়ার</button>
-            <button type="button" data-action="pdf-download" class="btn btn-indigo btn-sm">ডাউনলোড PDF (Chrome)</button>
-            ${pv.dataUrl ? `<a href="${pv.dataUrl}" download="${escapeHtml(pv.filename)}" class="btn btn-light btn-sm" style="text-decoration:none">সরাসরি সেভ</a>` : ''}
-            <button type="button" data-action="pdf-print" class="btn btn-dark btn-sm">প্রিন্ট</button>
-            <button type="button" data-action="close-pdf-preview" class="btn btn-light btn-sm">বন্ধ করুন</button>
+            <button type="button" data-action="close-pdf-preview" class="btn btn-light btn-sm">← ফিরে যান</button>
+            <button type="button" data-action="pdf-print" class="btn btn-dark btn-sm">🖨️ প্রিন্ট / Save as PDF</button>
+            <button type="button" data-action="pdf-download" class="btn btn-indigo btn-sm">📥 ডাউনলোড PDF</button>
+            <button type="button" data-action="pdf-share" class="btn btn-green btn-sm">📤 সেভ / শেয়ার</button>
           </div>
           ${(pv.pages || []).map((p, i) => `<img src="${p}" alt="পাতা ${i + 1}" style="width:100%;border:1px solid #cbd5e1;border-radius:10px;margin-top:6px" />`).join('')}
         </div></div></div>`;
@@ -3541,9 +3565,17 @@ if (state.lowStockOpen) {
       else if (a === 'open-low-stock') { state.lowStockOpen = true; render(); }
       else if (a === 'close-low-stock') { state.lowStockOpen = false; render(); }
       else if (a === 'clear-dash-search') { state.dashSearch = ''; render(); }
+      else if (a === 'close-print-preview') { state.printPreview = null; render(); }
+      else if (a === 'exec-native-print') { if (state.printPreview) execNativePrintHtml(state.printPreview.html); }
       else if (a === 'close-pdf-preview') { state.pdfPreview = null; render(); }
       else if (a === 'pdf-share') { hsSharePdf(); }
-      else if (a === 'pdf-download') { const pv = state.pdfPreview; if (pv) smartDownload(pv.blob, pv.filename, '', pv.dataUrl); }
+      else if (a === 'pdf-download') {
+        const pv = state.pdfPreview;
+        if (!pv) return;
+        const isWv = /; wv\)/i.test(navigator.userAgent) || /WebIntoApp/i.test(navigator.userAgent);
+        if (isWv) { hsSharePdf(); return; }
+        smartDownload(pv.blob, pv.filename, '', '');
+      }
       else if (a === 'pdf-print') { hsPrintPdf(); }
       else if (a === 'vault-now') { vaultSnap('manual', 'ম্যানুয়াল ভল্ট ব্যাকআপ').then(ok => { showToast(ok ? 'ভল্টে সেভ হয়েছে ✓' : 'ভল্টে সেভ হয়নি', ok ? 'success' : 'error'); render(); }); }
       else if (a === 'vault-restore') { (async () => { const rec = await vGet('backups', btn.dataset.id); if (!rec) return; createSnapshot('ভল্ট রিস্টোরের আগের ব্যাকআপ'); state.data = normalizeData(JSON.parse(rec.json)); persistAndSync(); showToast('ভল্ট থেকে রিস্টোর সফল ✓'); render(); })(); }
