@@ -721,6 +721,7 @@
       barcodeModalOpen: false,
       barcodeFilterComp: 'All',
       confirmStep2: false,
+      prodImportPreview: null,
       lastSmsText: '',
       lastSmsPhone: '',
       lastSmsDate: todayStr(),
@@ -1728,6 +1729,99 @@
       if (l.includes('other') || v.includes('অন্যান্য')) return 'অন্যান্য মালামাল';
       if (!state.data.companies.includes(v)) state.data.companies.push(v);
       return v;
+    }
+
+    function parseProductRowsToPreview(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const cleanStr = v => String(v === undefined || v === null ? '' : v).trim();
+      const firstRow = rows[0].map(c => cleanStr(c).toLowerCase());
+      const hasHeader = firstRow.some(h => /name|product|item|code|sku|barcode|company|brand|buy|cost|sell|price|mrp|stock|qty|পণ্য|নাম|কোম্পানি|দাম|স্টক/.test(h));
+      const findCol = (pats) => firstRow.findIndex(h => pats.some(rx => rx.test(h)));
+      const iComp = hasHeader ? findCol([/company/, /brand/, /group/, /series/, /কোম্পানি/, /গ্রুপ/]) : 0;
+      const iName = hasHeader ? findCol([/product name/, /product/, /item/, /পণ্যের নাম/, /^name$/, /নাম/]) : 1;
+      const iSku = hasHeader ? findCol([/sku/, /code/, /barcode/, /model/, /কোড/, /বারকোড/]) : -1;
+      const iUnit = hasHeader ? findCol([/unit/, /একক/]) : 2;
+      const iBuy = hasHeader ? findCol([/buy/, /purchase/, /cost/, /tp/, /কেনা/, /ক্রয়/]) : 3;
+      const iSell = hasHeader ? findCol([/sell/, /sale/, /price/, /mrp/, /rate/, /বিক্রয়/, /রেট/]) : 4;
+      const iStock = hasHeader ? findCol([/stock/, /qty/, /quantity/, /মজুত/, /পরিমাণ/]) : 5;
+      const dataRows = hasHeader ? rows.slice(1) : rows;
+      const fallbackComp = (state.prodGroup && state.prodGroup !== 'All') ? state.prodGroup : (state.data.companies[0] || DEFAULT_COMPANIES[0]);
+      const out = [];
+      dataRows.forEach(cols => {
+        if (!cols || cols.length < 2) return;
+        const name = cleanStr(iName >= 0 ? cols[iName] : cols[1]);
+        if (!name || name.length < 2) return;
+        const compRaw = cleanStr(iComp >= 0 ? cols[iComp] : '');
+        const company = compRaw ? mapImportCompany(compRaw) : fallbackComp;
+        const sku = cleanStr(iSku >= 0 ? cols[iSku] : '');
+        const unit = cleanStr(iUnit >= 0 ? cols[iUnit] : 'পিস') || 'পিস';
+        const costPrice = Math.max(0, toEnNum(iBuy >= 0 ? cols[iBuy] : 0));
+        const price = Math.max(0, toEnNum(iSell >= 0 ? cols[iSell] : 0)) || costPrice;
+        const stock = Math.max(0, toEnNum(iStock >= 0 ? cols[iStock] : 0));
+        out.push({ company, name, sku, unit, costPrice, price, stock });
+      });
+      return out;
+    }
+
+    function commitProdImportItems(items) {
+      let added = 0, updated = 0;
+      items.forEach(it => {
+        const existing = state.data.products.find(p =>
+          (it.sku && p.sku && p.sku.toLowerCase() === it.sku.toLowerCase() && p.company === it.company) ||
+          (p.name.toLowerCase() === it.name.toLowerCase() && p.company === it.company)
+        );
+        if (existing) {
+          if (it.costPrice > 0) { existing.costPrice = it.costPrice; existing.tpRate = it.costPrice; }
+          if (it.price > 0) { existing.price = it.price; existing.sellRate = it.price; }
+          if (it.sku && !existing.sku) existing.sku = it.sku;
+          existing.unit = it.unit || existing.unit;
+          if (it.stock > 0) existing.stock = Number(existing.stock || 0) + it.stock;
+          updated++;
+        } else {
+          state.data.products.unshift({
+            id: 'PRD-' + Date.now().toString().slice(-4) + Math.floor(Math.random() * 90 + 10),
+            company: it.company, category: 'অন্যান্য', name: it.name,
+            sku: it.sku || ('SKU-' + Math.floor(Math.random() * 900 + 100)),
+            costPrice: it.costPrice, tpRate: it.costPrice,
+            price: it.price, sellRate: it.price,
+            mrp: it.price, retailPrice: it.price,
+            stock: it.stock, minStock: 10, unit: it.unit || 'পিস'
+          });
+          added++;
+        }
+      });
+      if (added > 0 || updated > 0) {
+        addAudit(`এক্সেল ইম্পোর্ট (কনফার্ম): ${added} নতুন, ${updated} আপডেট`);
+        persistAndSync();
+        showToast(`সফল! ${added}টি নতুন পণ্য যোগ ও ${updated}টি আপডেট হয়েছে!`);
+      } else {
+        showToast('যোগ করার মতো কোনো পণ্য ছিল না', 'error');
+      }
+    }
+
+    function renderProdImportPreviewHtml() {
+      const pv = state.prodImportPreview;
+      if (!pv || !pv.items || pv.items.length === 0) return '';
+      return `
+        <div class="card-flush" style="background:#fff;border:2px solid #4f46e5;margin-top:6px">
+          <div class="card-head" style="background:#eef2ff;color:#312e81">
+            <span>প্রিভিউ: ${escapeHtml(pv.fileName || 'ফাইল')} (${pv.items.length}টি পণ্য সনাক্ত)</span>
+            <span class="badge badge-indigo">কনফার্ম করলে লিস্টে যোগ হবে</span>
+          </div>
+          <div class="table-wrap" style="max-height:260px;overflow-y:auto">
+            <table>
+              <thead><tr><th>কোম্পানি</th><th>পণ্যের নাম</th><th>কোড</th><th style="text-align:right">কেনা</th><th style="text-align:right">বিক্রয়</th><th style="text-align:right">স্টক</th><th></th></tr></thead>
+              <tbody>
+                ${pv.items.map((it, idx) => `<tr><td>${escapeHtml(it.company)}</td><td><strong>${escapeHtml(it.name)}</strong></td><td>${escapeHtml(it.sku||'-')}</td><td style="text-align:right">${formatCurrency(it.costPrice)}</td><td style="text-align:right">${formatCurrency(it.price)}</td><td style="text-align:right">${it.stock}</td><td><button type="button" data-action="remove-prod-import-row" data-idx="${idx}" class="btn btn-rose btn-sm">×</button></td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div style="padding:10px;display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" data-action="confirm-prod-import" class="btn btn-green" style="flex:1">✅ নিশ্চিত করে সব পণ্য লিস্টে যোগ করুন (${pv.items.length}টি)</button>
+            <button type="button" data-action="cancel-prod-import" class="btn btn-light">বাতিল</button>
+          </div>
+        </div>
+      `;
     }
 
     function importProductRows(rows) {
@@ -2980,6 +3074,7 @@ if (state.lowStockOpen) {
             </div>
             <div class="page-sub">কলামের ক্রম: <strong>কোম্পানি | পণ্যের নাম | একক | কেনা রেট | বিক্রয় রেট | স্টক</strong></div>
             <input id="excel-prod-input" type="file" accept=".pdf,.xlsx,.xls,.csv,.txt" class="input" />
+            ${renderProdImportPreviewHtml()}
             <textarea id="paste-prod-text" rows="2" placeholder="অথবা Excel থেকে কপি করে এখানে পেস্ট করুন..." class="input"></textarea>
             <button type="button" data-action="import-paste-prods" class="btn btn-dark btn-sm">পেস্ট করা পণ্যগুলো যোগ করুন</button>
           </div>
@@ -3177,6 +3272,38 @@ if (state.lowStockOpen) {
               <div><div class="page-sub">নিট মূলধন (সম্পদ − দায়) ${vatPct>0?`• ভ্যাট (${vatPct}%): ${formatCurrency(vatAmt)}`:''}</div><strong style="color:#1d4ed8;font-size:17px">${formatCurrency(netEq)}</strong></div>
             </div></div>`;
           })()}
+          ${(() => {
+            const cutMs = Date.now() - 30 * 86400000;
+            const soldMap = {};
+            (state.data.orders || []).filter(o => o.status !== 'অপেক্ষমাণ').forEach(o => {
+              const dtMs = Date.parse(o.date || '') || 0;
+              if (dtMs && dtMs < cutMs) return;
+              (o.items || []).forEach(it => {
+                const k = String(it.productId || it.name || '');
+                soldMap[k] = (soldMap[k] || 0) + Number(it.qty || 0);
+              });
+            });
+            const analyzed = (state.data.products || []).map(pr => {
+              const sold30 = (soldMap[String(pr.id)] || 0) + (soldMap[String(pr.name)] || 0);
+              const capLocked = Number(pr.stock || 0) * prodBuy(pr);
+              return { ...pr, sold30, capLocked };
+            });
+            const fastList = analyzed.filter(x => x.sold30 > 0).sort((a, b) => b.sold30 - a.sold30).slice(0, 10);
+            const slowList = analyzed.filter(x => Number(x.stock || 0) > 0 && x.sold30 <= 1).sort((a, b) => b.capLocked - a.capLocked).slice(0, 10);
+            const totalLocked = slowList.reduce((s, x) => s + x.capLocked, 0);
+            return `
+              <div class="grid-2">
+                <div class="card-flush">
+                  <div class="card-head" style="background:#ecfdf5;color:#065f46">⚡ ফাস্ট-মুভিং পণ্য (গত ৩০ দিনে বেশি বিক্রি)</div>
+                  ${fastList.length === 0 ? '<p class="empty-state">গত ৩০ দিনের বিক্রয়ের তথ্য এখনো নেই।</p>' : fastList.map(x => `<div class="list-row"><div><strong>${escapeHtml(x.name)}</strong><div class="page-sub">${escapeHtml(x.company)} • মজুত: ${x.stock}</div></div><span class="badge badge-green">বিক্রি: ${x.sold30}</span></div>`).join('')}
+                </div>
+                <div class="card-flush">
+                  <div class="card-head" style="background:#fff1f2;color:#9f1239"><span>🐢 স্লো-মুভিং / ডেড স্টক (পুঁজি আটকে আছে)</span><strong>${formatCurrency(totalLocked)}</strong></div>
+                  ${slowList.length === 0 ? '<p class="empty-state">কোনো স্লো বা ডেড স্টক নেই ✓</p>' : slowList.map(x => `<div class="list-row"><div><strong>${escapeHtml(x.name)}</strong><div class="page-sub">${escapeHtml(x.company)} • ৩০ দিনে বিক্রি: ${x.sold30} • মজুত: ${x.stock}</div></div><strong style="color:#be123c">${formatCurrency(x.capLocked)}</strong></div>`).join('')}
+                </div>
+              </div>
+            `;
+          })()}
         `;
             } else if (state.tab === 'pricelist') {
         const compF = state.priceListComp || 'All';
@@ -3196,6 +3323,7 @@ if (state.lowStockOpen) {
               <input id="pricelist-file-input" type="file" accept=".pdf,.xlsx,.xls,.csv,.txt" class="input" />
               <select id="pricelist-comp-select" class="input"><option value="All">সব কোম্পানি (${state.data.products.length})</option>${state.data.companies.map(c=>`<option value="${escapeHtml(c)}" ${compF===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}</select>
             </div>
+            ${renderProdImportPreviewHtml()}
           </div>
           <div class="card-flush table-wrap">
             <table><thead><tr><th>পণ্য</th><th>কোম্পানি</th><th style="text-align:right">কেনা রেট</th><th style="text-align:right">বিক্রয় রেট</th><th style="text-align:right">স্টক</th></tr></thead>
@@ -3707,6 +3835,21 @@ if (state.lowStockOpen) {
           });
         }
       }
+      else if (a === 'remove-prod-import-row') {
+        if (state.prodImportPreview && state.prodImportPreview.items) {
+          state.prodImportPreview.items.splice(Number(btn.dataset.idx), 1);
+          if (state.prodImportPreview.items.length === 0) state.prodImportPreview = null;
+          render();
+        }
+      }
+      else if (a === 'confirm-prod-import') {
+        if (state.prodImportPreview && state.prodImportPreview.items.length > 0) {
+          commitProdImportItems(state.prodImportPreview.items);
+          state.prodImportPreview = null;
+          render();
+        }
+      }
+      else if (a === 'cancel-prod-import') { state.prodImportPreview = null; render(); }
       else if (a === 'open-barcode-modal') { state.barcodeModalOpen = true; render(); }
       else if (a === 'close-barcode-modal') { state.barcodeModalOpen = false; render(); }
       else if (a === 'set-returns-subtab') { state.returnsSubTab = el.dataset.sub || 'sales'; render(); }
@@ -4411,7 +4554,9 @@ if (state.lowStockOpen) {
             const txt = await f.text(); const sep = txt.includes('\t') ? '\t' : ',';
             rows = txt.split(/\r?\n/).filter(l=>l.trim()).map(l=>parseCsvLine(l, sep));
           }
-          importProductRows(rows);
+          const items = parseProductRowsToPreview(rows);
+          if (items.length === 0) showToast('ফাইলে কোনো পণ্য সনাক্ত হয়নি', 'error');
+          else { state.prodImportPreview = { fileName: f.name, items }; showToast(`${items.length}টি পণ্য প্রিভিউতে এসেছে—নিচে কনফার্ম করুন`, 'info'); render(); }
         } catch (_) { showToast('ফাইল পড়া যায়নি (.pdf, .xlsx বা .csv দিন)', 'error'); }
         e.target.value = '';
         return;
@@ -4449,36 +4594,30 @@ if (state.lowStockOpen) {
       else if (e.target.id === 'excel-prod-input' && e.target.files?.[0]) {
         const file = e.target.files[0];
         const fname = (file.name || '').toLowerCase();
-        if (fname.endsWith('.pdf')) {
-          try {
+        try {
+          let rows = [];
+          if (fname.endsWith('.pdf')) {
             const pdfLines = await extractPdfTextLines(await file.arrayBuffer());
             const items = parsePurchaseImportRows(pdfLines.map(l => [l]), state.prodGroup === 'All' ? DEFAULT_COMPANIES[0] : state.prodGroup);
-            const rows = items.map(it => [it.company, it.name, 'পিস', it.buyRate, it.sellRate, it.qty]);
-            importProductRows(rows);
-          } catch (_) { showToast('PDF ফাইল পড়া যায়নি—নমুনা ফরম্যাট বা CSV দিন', 'error'); }
-          e.target.value = '';
-        } else if (fname.endsWith('.xlsx') || fname.endsWith('.xls')) {
-          const r = new FileReader();
-          r.onload = async () => {
-            try {
-              const rows = await readXlsxBufferToRows(r.result);
-              importProductRows(rows);
-            } catch (_) {
-              showToast('এক্সেল ফাইলটি CSV ফরম্যাটে সেভ করে আপলোড করুন অথবা কপি-পেস্ট করুন', 'error');
-            }
-          };
-          r.readAsArrayBuffer(file);
-          e.target.value = '';
-        } else {
-          const r = new FileReader();
-          r.onload = () => {
-            const lines = String(r.result || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
-            const rows = lines.map(l => l.includes('\t') ? l.split('\t').map(x=>x.trim()) : parseCsvLine(l, ','));
-            importProductRows(rows);
-          };
-          r.readAsText(file);
-          e.target.value = '';
+            rows = items.map(it => [it.company, it.name, 'পিস', it.buyRate, it.sellRate, it.qty]);
+          } else if (fname.endsWith('.xlsx') || fname.endsWith('.xls')) {
+            rows = await readXlsxBufferToRows(await file.arrayBuffer());
+          } else {
+            const txt = await file.text();
+            const lines = txt.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+            rows = lines.map(l => l.includes('\t') ? l.split('\t').map(x => x.trim()) : parseCsvLine(l, ','));
+          }
+          const items = parseProductRowsToPreview(rows);
+          if (items.length === 0) showToast('ফাইলে কোনো পণ্য সনাক্ত হয়নি', 'error');
+          else {
+            state.prodImportPreview = { fileName: file.name, items };
+            showToast(`${items.length}টি পণ্য প্রিভিউতে এসেছে—নিচে কনফার্ম করুন`, 'info');
+            render();
+          }
+        } catch (_) {
+          showToast('ফাইল পড়া যায়নি (.xlsx, .csv বা .pdf দিন)', 'error');
         }
+        e.target.value = '';
       }
       else if (e.target.id === 'restore-json-input' && e.target.files?.[0]) {
         const r = new FileReader(); r.onload = () => {
