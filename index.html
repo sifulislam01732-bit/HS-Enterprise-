@@ -1171,6 +1171,8 @@
         state.pdfPreview = { title: subtitle, filename: safeName, imgDataUrl: b.pages[0], dataUrl: b.dataUrl, pages: b.pages, blob: b.blob };
         if (shareMode && await hsSharePdf()) state.pdfPreview = null;
         render();
+        // শেয়ার বাটন ছাড়া বাকি সব PDF বাটনে সাথে সাথে ফোনে ডাউনলোড
+        if (!shareMode && !hsIsWebView()) smartDownload(b.blob, safeName);
       } catch (_) { showToast('পিডিএফ তৈরি হয়নি', 'error'); }
     }
 
@@ -2353,7 +2355,7 @@ return (state.data.returns || []).filter(r => r.orderId === orderId && r.adjustT
       if (state.pdfPreview) {
         const pv = state.pdfPreview;
         html += `<div class="modal-backdrop hs-preview"><div class="modal-box"><div class="modal-head"><span>${escapeHtml(pv.title)}</span><button type="button" data-action="close-pdf-preview" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
-          <div style="background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700">✅ ডকুমেন্টটি অ্যাপের ভল্টে সেভ আছে। ফোনে সেভ করতে <strong>প্রিন্ট → Save as PDF</strong> অথবা <strong>সেভ / শেয়ার</strong> ব্যবহার করুন।</div>
+          <div style="background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700">✅ PDF ফোনের <strong>Downloads</strong> ফোল্ডারে যায়। না পেলে <strong>ডাউনলোড PDF</strong> আবার চাপুন।</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" data-action="close-pdf-preview" class="btn btn-light btn-sm">← ফিরে যান</button>
             <button type="button" data-action="pdf-print" class="btn btn-dark btn-sm">🖨️ প্রিন্ট / Save as PDF</button>
@@ -3771,6 +3773,7 @@ if (state.lowStockOpen) {
         const id = 'মেমো-' + Date.now().toString().slice(-8);
         state.data.orders.unshift({ id, date: todayStr(), saleType: 'retail', retailCustomer: (fd.get('buyerName')||'').trim()||'খুচরা ক্রেতা', items: [{name: nm, qty: toEnNum(fd.get('qty')||1), price: tot}], total: tot, paid: tot, due: 0, status: 'সম্পন্ন' });
         state.invoiceOrderId = id; persistAndSync(); showToast('খুচরা মেমো তৈরি হয়েছে!'); render();
+        document.querySelector(`[data-action="pdf-memo"][data-id="${id}"]`)?.click(); // বাটনের নাম অনুযায়ী PDF মেমোও ডাউনলোড
       }
 
       else if (a === 'print-delivery-summary' || a === 'pdf-delivery-summary') {
