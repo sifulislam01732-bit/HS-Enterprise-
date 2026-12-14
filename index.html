@@ -1389,23 +1389,24 @@
       }
       const lines = [];
       for (const ch of chunks) {
-        const tjRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g;
-        let tm; let cur = [];
-        while ((tm = tjRe.exec(ch)) !== null) {
-          const txt = tm[1].replace(/\\([()\\])/g, '$1').trim();
-          if (txt) cur.push(txt);
+        const opRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|\[((?:[^\[\]]|\([^)]*\))*)\]\s*TJ|\b(?:Td|TD|T\*|Tm|ET)\b/g;
+        let m, curLine = [];
+        while ((m = opRe.exec(ch)) !== null) {
+          if (m[1] !== undefined) {
+            const txt = m[1].replace(/\\([()\\])/g, '$1').trim();
+            if (txt) curLine.push(txt);
+          } else if (m[2] !== undefined) {
+            const parts = [];
+            const pRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
+            let pm;
+            while ((pm = pRe.exec(m[2])) !== null) parts.push(pm[1].replace(/\\([()\\])/g, '$1'));
+            const joined = parts.join('').trim();
+            if (joined) curLine.push(joined);
+          } else {
+            if (curLine.length) { lines.push(curLine.join(' ').trim()); curLine = []; }
+          }
         }
-        if (cur.length) lines.push(...cur.join(' ').split(/\r?\n/));
-        const arrRe = /\[((?:[^\[\]]|\([^)]*\))*)\]\s*TJ/g;
-        let am;
-        while ((am = arrRe.exec(ch)) !== null) {
-          const parts = [];
-          const pRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
-          let pm;
-          while ((pm = pRe.exec(am[1])) !== null) parts.push(pm[1].replace(/\\([()\\])/g, '$1'));
-          const joined = parts.join('').trim();
-          if (joined) lines.push(joined);
-        }
+        if (curLine.length) lines.push(curLine.join(' ').trim());
       }
       if (lines.length === 0) {
         return rawStr.split(/\r?\n/).map(x => x.replace(/[^\x20-\x7E\u0980-\u09FF]/g, ' ').trim()).filter(Boolean);
@@ -1428,7 +1429,7 @@
           let cols = [...r];
           if (/^\d+$/.test(cols[0]) && cols.length >= 4) cols = cols.slice(1);
           if (cols.length >= 5 && isNaN(toEnNum(cols[1])) && !isNaN(toEnNum(cols[2]))) {
-            company = resolveCompany(cols[0] || fallbackCompany);
+            company = mapImportCompany(cols[0] || fallbackCompany);
             name = cols[1];
             qty = toEnNum(cols[2]);
             buyRate = toEnNum(cols[3]);
@@ -1547,24 +1548,26 @@
           cSize = j - dStart;
         }
         const rawData = u8.slice(dStart, dStart + cSize);
-        if (name === 'xl/sharedStrings.xml' || name === 'xl/worksheets/sheet1.xml') {
-          if (comp === 0) files[name] = new TextDecoder().decode(rawData);
+        const lowName = name.toLowerCase();
+        if (lowName === 'xl/sharedstrings.xml' || lowName === 'xl/worksheets/sheet1.xml' || (!files['__sheet__'] && /^xl\/worksheets\/sheet\d+\.xml$/.test(lowName))) {
+          const targetKey = lowName === 'xl/sharedstrings.xml' ? 'xl/sharedStrings.xml' : '__sheet__';
+          if (comp === 0) files[targetKey] = new TextDecoder().decode(rawData);
           else if (comp === 8 && typeof DecompressionStream !== 'undefined') {
             const ds = new DecompressionStream('deflate-raw');
             const w = ds.writable.getWriter(); w.write(rawData); w.close();
-            files[name] = await new Response(ds.readable).text();
+            files[targetKey] = await new Response(ds.readable).text();
           }
         }
         i = dStart + cSize;
       }
-      if (!files['xl/worksheets/sheet1.xml']) throw new Error('no-sheet');
+      if (!files['__sheet__']) throw new Error('no-sheet');
       const parser = new DOMParser();
       const sst = [];
       if (files['xl/sharedStrings.xml']) {
         const sDoc = parser.parseFromString(files['xl/sharedStrings.xml'], 'text/xml');
         sDoc.querySelectorAll('si').forEach(si => sst.push(si.textContent || ''));
       }
-      const wDoc = parser.parseFromString(files['xl/worksheets/sheet1.xml'], 'text/xml');
+      const wDoc = parser.parseFromString(files['__sheet__'], 'text/xml');
       const rows = [];
       const colIdx = (ref) => { const m = String(ref||'').match(/^[A-Z]+/); if (!m) return 0; let n = 0; for (const ch of m[0]) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
       wDoc.querySelectorAll('sheetData > row').forEach(r => {
@@ -1580,6 +1583,7 @@
       });
       return rows;
     }
+    async function parseXlsxFile(buf) { return readXlsxBufferToRows(buf); }
 
     function saveProductFromForm(formId = 'crud-product-form') {
       const f = document.getElementById(formId);
@@ -1706,7 +1710,7 @@
         const buy = prodBuy(p), sell = prodSell(p), mrp = prodMrp(p);
         const mPct = sell > 0 && buy > 0 ? (((sell - buy) / sell) * 100).toFixed(1) : '0.0';
         const soldQty = soldMap[p.id] || soldMap[p.name] || 0;
-        return `<div class="list-row"><div><span class="badge badge-green">${escapeHtml(p.company)}</span> <strong>${escapeHtml(p.name)}</strong> ${p.subCategory?`<span class="page-sub">(${escapeHtml(p.subCategory)})</span>`:''}<div class="page-sub">কেনা: ${formatCurrency(buy)} • পাইকারি: ${formatCurrency(sell)} • খুচরা: ${formatCurrency(mrp)} • লাভ: <strong>${mPct}%</strong> • বিক্রি: <strong>${soldQty}</strong></div></div><div style="display:flex;gap:6px;align-items:center"><span class="badge ${p.stock<=p.minStock?'badge-rose':'badge-blue'}">${p.stock} ${escapeHtml(p.unit)}</span><button type="button" data-action="edit-product" data-id="${p.id}" class="btn btn-light btn-sm">এডিট</button></div></div>`;
+        return `<div class="list-row"><div><span class="badge badge-green">${escapeHtml(p.company)}</span> <strong>${escapeHtml(p.name)}</strong> ${p.subCategory?`<span class="page-sub">(${escapeHtml(p.subCategory)})</span>`:''}<div class="page-sub">কেনা: ${formatCurrency(buy)} • পাইকারি: ${formatCurrency(sell)} • খুচরা: ${formatCurrency(mrp)} • লাভ: <strong>${mPct}%</strong> • বিক্রি: <strong>${soldQty}</strong></div></div><div style="display:flex;gap:6px;align-items:center"><span class="badge ${p.stock<=p.minStock?'badge-rose':'badge-blue'}">${p.stock} ${escapeHtml(p.unit)}</span><button type="button" data-action="edit-product" data-id="${p.id}" class="btn btn-light btn-sm">এডিট</button><button type="button" data-action="delete-product" data-id="${p.id}" class="btn btn-rose btn-sm">মুছুন</button></div></div>`;
       }).join('');
     }
 
@@ -2143,17 +2147,39 @@ if (state.lowStockOpen) {
               <div class="field"><label>ধরন</label><select name="category" class="input">${['কেবল / তার','এলইডি লাইট','সুইচ / সকেট','ব্রেকার','ফ্যান','অন্যান্য'].map(ct=>`<option value="${ct}" ${ct===p.category?'selected':''}>${ct}</option>`).join('')}</select></div>
             </div>
             <div class="field"><label>পণ্যের নাম *</label><input name="name" list="mep-all-datalist" value="${escapeHtml(p.name)}" placeholder="যেমন: এমইপি ১.৫ তার / ওয়ালটন ১২ ওয়াট লাইট" class="input" /></div>
-            <div class="form-grid-2"><div class="field"><label>কোড / বারকোড</label><input name="sku" value="${escapeHtml(p.sku)}" class="input" /></div><div class="field"><label>একক</label><select name="unit" class="input">${['পিস','কয়েল','প্যাকেট','বক্স','মিটার','গজ'].map(u=>`<option value="${u}" ${u===p.unit?'selected':''}>${u}</option>`).join('')}</select></div></div>
-            <div class="form-grid-2">
-              <div class="field"><label>কেনা রেট (Buy Rate ৳)</label><input type="number" name="costPrice" value="${escapeHtml(p.costPrice??p.tpRate??'')}" placeholder="কেনা দর" class="input" /></div>
-              <div class="field"><label>বিক্রয় রেট (Sell Rate ৳) *</label><input type="number" name="price" value="${escapeHtml(p.sellRate??p.price??'')}" placeholder="বিক্রয় দর" class="input" /></div>
+            <div class="form-grid-2"><div class="field"><label>কোড / বারকোড</label><input name="sku" value="${escapeHtml(p.sku)}" class="input" /></div><div class="field"><label>একক</label><select name="unit" class="input">${['পিস','প্যাকেট','কার্টন','ডজন','কয়েল','বক্স','মিটার','গজ'].map(u=>`<option value="${u}" ${u===p.unit?'selected':''}>${u}</option>`).join('')}</select></div></div>
+            <div class="form-grid-3">
+              <div class="field"><label>কেনা রেট (Buy ৳)</label><input type="number" min="0" name="costPrice" value="${escapeHtml(p.costPrice??p.tpRate??'')}" placeholder="কেনা দর" class="input" /></div>
+              <div class="field"><label>পাইকারি রেট (Sell ৳) *</label><input type="number" min="0" name="price" value="${escapeHtml(p.sellRate??p.price??'')}" placeholder="পাইকারি দর" class="input" /></div>
+              <div class="field"><label>খুচরা মূল্য (MRP ৳)</label><input type="number" min="0" name="mrp" value="${escapeHtml(p.mrp??p.retailPrice??'')}" placeholder="খুচরা দর" class="input" /></div>
             </div>
-            <div class="form-grid-2">
-              <div class="field"><label>বর্তমান স্টক</label><input type="number" name="stock" value="${escapeHtml(p.stock)}" class="input" /></div>
-              <div class="field"><label>মিনিমাম স্টক সতর্কতা</label><input type="number" name="minStock" value="${escapeHtml(p.minStock??10)}" class="input" /></div>
+            <div class="form-grid-3">
+              <div class="field"><label>উপধরন</label><input name="subCategory" value="${escapeHtml(p.subCategory||'')}" placeholder="উপধরন" class="input" /></div>
+              <div class="field"><label>প্যাকেট/কার্টন পিস</label><input type="number" min="1" name="packSize" value="${escapeHtml(p.packSize||1)}" class="input" /></div>
+              <div class="field"><label>ছাড় (%)</label><input type="number" min="0" max="100" name="discountPct" value="${escapeHtml(p.discountPct||0)}" class="input" /></div>
             </div>
-            <button type="button" data-action="save-prod-btn" class="btn btn-green w-full">সংরক্ষণ করুন</button>
+            <div class="form-grid-3">
+              <div class="field"><label>বর্তমান স্টক</label><input type="number" min="0" name="stock" value="${escapeHtml(p.stock)}" class="input" /></div>
+              <div class="field"><label>মিনিমাম সতর্কতা</label><input type="number" min="0" name="minStock" value="${escapeHtml(p.minStock??10)}" class="input" /></div>
+              <div class="field"><label>গুদাম</label><select name="godown" class="input">${(state.data.godowns||['মূল গুদাম']).map(g=>`<option value="${escapeHtml(g)}" ${g===(p.godown||'মূল গুদাম')?'selected':''}>${escapeHtml(g)}</option>`).join('')}</select></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" data-action="save-prod-btn" class="btn btn-green" style="flex:1">সংরক্ষণ / আপডেট করুন</button>
+              ${p.id ? `<button type="button" data-action="delete-product" data-id="${escapeHtml(String(p.id))}" class="btn btn-rose">পণ্য মুছুন</button>` : ''}
+            </div>
           </div></form></div>`;
+        } else if (type === 'confirm-delete-product') {
+          const pr = payload;
+          if (pr) {
+            html += `<div class="modal-backdrop"><div class="modal-box" style="max-width:380px"><div class="modal-head" style="background:#be123c"><span>পণ্য মুছে ফেলুন</span><button type="button" data-action="close-modal" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
+              <div style="font-size:14px;font-weight:700">"${escapeHtml(pr.name)}" পণ্যটি কি স্থায়ীভাবে মুছে ফেলতে চান?</div>
+              <div class="page-sub">বর্তমান স্টক: ${pr.stock} ${escapeHtml(pr.unit||'পিস')}</div>
+              <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+                <button type="button" data-action="close-modal" class="btn btn-light">বাতিল</button>
+                <button type="button" data-action="confirm-delete-product-btn" data-id="${escapeHtml(String(pr.id))}" class="btn btn-rose">হ্যাঁ, মুছে ফেলুন</button>
+              </div>
+            </div></div></div>`;
+          }
         } else if (type === 'shop') {
           const sh = payload || { id: '', shopName: '', name: '', phone: '', address: '', due: 0, promiseDate: '' };
           html += `<div class="modal-backdrop"><form id="crud-shop-form" novalidate class="modal-box"><div class="modal-head"><span>দোকানদার / কাস্টমার এডিট</span><button type="button" data-action="close-modal" style="color:#fff">${ico('x')}</button></div><div class="modal-body">
@@ -2467,7 +2493,7 @@ if (state.lowStockOpen) {
             <div class="form-grid-3">
               <div class="field"><label>কোম্পানি গ্রুপ *</label><select name="company" class="input">${state.data.companies.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select></div>
               <div class="field"><label>পণ্যের নাম *</label><input name="name" list="mep-all-datalist" placeholder="যেমন: এমইপি ১.৫ তার" class="input" /></div>
-              <div class="field"><label>একক</label><select name="unit" class="input">${['পিস','কয়েল','প্যাকেট','বক্স','মিটার','গজ'].map(u=>`<option value="${u}">${u}</option>`).join('')}</select></div>
+              <div class="field"><label>একক</label><select name="unit" class="input">${['পিস','প্যাকেট','কার্টন','ডজন','কয়েল','বক্স','মিটার','গজ'].map(u=>`<option value="${u}">${u}</option>`).join('')}</select></div>
             </div>
             <div class="form-grid-3">
               <div class="field"><label>কেনা রেট (Buy ৳)</label><input type="number" min="0" name="costPrice" placeholder="কেনা দর" class="input" /></div>
@@ -2493,7 +2519,7 @@ if (state.lowStockOpen) {
               <button type="button" data-action="download-sample-csv" class="btn btn-light btn-sm">নমুনা এক্সেল/CSV ফাইল</button>
             </div>
             <div class="page-sub">কলামের ক্রম: <strong>কোম্পানি | পণ্যের নাম | একক | কেনা রেট | বিক্রয় রেট | স্টক</strong></div>
-            <input id="excel-prod-input" type="file" accept=".xlsx,.csv,.txt" class="input" />
+            <input id="excel-prod-input" type="file" accept=".pdf,.xlsx,.xls,.csv,.txt" class="input" />
             <textarea id="paste-prod-text" rows="2" placeholder="অথবা Excel থেকে কপি করে এখানে পেস্ট করুন..." class="input"></textarea>
             <button type="button" data-action="import-paste-prods" class="btn btn-dark btn-sm">পেস্ট করা পণ্যগুলো যোগ করুন</button>
           </div>
@@ -2707,7 +2733,7 @@ if (state.lowStockOpen) {
             <strong>ফাইল দিয়ে অটোমেটিক দাম ও পণ্য আপডেট করুন (.xlsx / .csv)</strong>
             <div class="page-sub">আপনার এক্সেল বা সিএসভি ফাইলটি এখানে দিলে মিল থাকা পণ্যের কেনা ও বিক্রয় রেট অটো আপডেট হবে এবং নতুন পণ্য যোগ হয়ে যাবে।</div>
             <div class="form-grid-2">
-              <input id="pricelist-file-input" type="file" accept=".xlsx,.xls,.csv,.txt" class="input" />
+              <input id="pricelist-file-input" type="file" accept=".pdf,.xlsx,.xls,.csv,.txt" class="input" />
               <select id="pricelist-comp-select" class="input"><option value="All">সব কোম্পানি (${state.data.products.length})</option>${state.data.companies.map(c=>`<option value="${escapeHtml(c)}" ${compF===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}</select>
             </div>
           </div>
@@ -2966,6 +2992,18 @@ if (state.lowStockOpen) {
         const sh = state.data.shops.find(x => String(x.id) === String(btn.dataset.id));
         if (sh) { state.modal = { type: 'confirm-delete-shop', payload: sh }; render(); }
         else showToast('দোকানদার খুঁজে পাওয়া যায়নি', 'error');
+      }
+      else if (a === 'delete-product') {
+        const pr = state.data.products.find(x => String(x.id) === String(btn.dataset.id));
+        if (pr) { state.modal = { type: 'confirm-delete-product', payload: pr }; render(); }
+        else showToast('পণ্য খুঁজে পাওয়া যায়নি', 'error');
+      }
+      else if (a === 'confirm-delete-product-btn') {
+        const pr = state.data.products.find(x => String(x.id) === String(btn.dataset.id));
+        if (!pr) { state.modal = null; render(); return; }
+        state.data.products = state.data.products.filter(x => String(x.id) !== String(pr.id));
+        addAudit(`পণ্য মুছে ফেলা: ${pr.name}`);
+        state.modal = null; persistAndSync(); showToast('পণ্য মুছে ফেলা হয়েছে!'); render();
       }
       else if (a === 'confirm-delete-shop-btn') {
         const sh = state.data.shops.find(x => String(x.id) === String(btn.dataset.id));
@@ -3724,10 +3762,18 @@ if (state.lowStockOpen) {
         const f = e.target.files && e.target.files[0]; if (!f) return;
         try {
           let rows = [];
-          if (/\.xlsx?$/i.test(f.name)) rows = await parseXlsxFile(await f.arrayBuffer());
-          else { const txt = await f.text(); const sep = txt.includes('\t') ? '\t' : ','; rows = txt.split(/\r?\n/).filter(l=>l.trim()).map(l=>parseCsvLine(l, sep)); }
+          if (/\.pdf$/i.test(f.name)) {
+            const pdfLines = await extractPdfTextLines(await f.arrayBuffer());
+            const items = parsePurchaseImportRows(pdfLines.map(l => [l]), state.priceListComp === 'All' ? DEFAULT_COMPANIES[0] : state.priceListComp);
+            rows = items.map(it => [it.company, it.name, 'পিস', it.buyRate, it.sellRate, it.qty]);
+          } else if (/\.xlsx?$/i.test(f.name)) {
+            rows = await readXlsxBufferToRows(await f.arrayBuffer());
+          } else {
+            const txt = await f.text(); const sep = txt.includes('\t') ? '\t' : ',';
+            rows = txt.split(/\r?\n/).filter(l=>l.trim()).map(l=>parseCsvLine(l, sep));
+          }
           importProductRows(rows);
-        } catch (_) { showToast('ফাইল পড়া যায়নি (.xlsx বা .csv দিন)', 'error'); }
+        } catch (_) { showToast('ফাইল পড়া যায়নি (.pdf, .xlsx বা .csv দিন)', 'error'); }
         e.target.value = '';
         return;
       }
@@ -3764,7 +3810,15 @@ if (state.lowStockOpen) {
       else if (e.target.id === 'excel-prod-input' && e.target.files?.[0]) {
         const file = e.target.files[0];
         const fname = (file.name || '').toLowerCase();
-        if (fname.endsWith('.xlsx')) {
+        if (fname.endsWith('.pdf')) {
+          try {
+            const pdfLines = await extractPdfTextLines(await file.arrayBuffer());
+            const items = parsePurchaseImportRows(pdfLines.map(l => [l]), state.prodGroup === 'All' ? DEFAULT_COMPANIES[0] : state.prodGroup);
+            const rows = items.map(it => [it.company, it.name, 'পিস', it.buyRate, it.sellRate, it.qty]);
+            importProductRows(rows);
+          } catch (_) { showToast('PDF ফাইল পড়া যায়নি—নমুনা ফরম্যাট বা CSV দিন', 'error'); }
+          e.target.value = '';
+        } else if (fname.endsWith('.xlsx') || fname.endsWith('.xls')) {
           const r = new FileReader();
           r.onload = async () => {
             try {
