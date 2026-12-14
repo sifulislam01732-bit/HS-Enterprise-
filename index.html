@@ -671,6 +671,7 @@
       dueRouteFilter: 'All',
       dueAgeFilter: 'All',
       dueGroupFilter: 'All',
+      dashSearch: '',
       activeRole: 'owner',
       activeSrId: '',
       priceListComp: 'All',
@@ -1763,6 +1764,30 @@
       return { bankSum, cashHand, todayCash };
     }
 
+    function renderDashSearchResultsHtml() {
+      const q = (state.dashSearch || '').toLowerCase().trim();
+      if (!q) return '';
+      const D = state.data, e = escapeHtml, fc = formatCurrency;
+      const shops = D.shops.filter(s => (s.shopName||'').toLowerCase().includes(q) || (s.name||'').toLowerCase().includes(q) || (s.phone||'').includes(q) || (s.address||'').toLowerCase().includes(q) || (s.id||'').toLowerCase().includes(q)).slice(0, 6);
+      const prods = D.products.filter(p => (p.name||'').toLowerCase().includes(q) || (p.company||'').toLowerCase().includes(q) || (p.sku||'').toLowerCase().includes(q) || (p.subCategory||'').toLowerCase().includes(q)).slice(0, 6);
+      const ords = D.orders.filter(o => {
+        const s = D.shops.find(x => x.id === o.shopId);
+        const b = o.saleType === 'retail' ? (o.retailCustomer||'') : (s ? s.shopName : '');
+        return (o.id||'').toLowerCase().includes(q) || b.toLowerCase().includes(q) || (o.date||'').includes(q);
+      }).slice(0, 6);
+      const srs = (D.srs || []).filter(sr => (sr.name||'').toLowerCase().includes(q) || (sr.phone||'').includes(q) || (sr.route||'').toLowerCase().includes(q)).slice(0, 4);
+      if (!shops.length && !prods.length && !ords.length && !srs.length) {
+        return `<div class="card" style="padding:12px;color:#64748b;font-size:12.5px">"${e(state.dashSearch)}" এর জন্য কোনো কাস্টমার, পণ্য বা মেমো পাওয়া যায়নি।</div>`;
+      }
+      return `<div class="card-flush" style="border-color:#818cf8">
+        <div class="card-head" style="background:#eef2ff;color:#3730a3"><span>🔍 অনুসন্ধানের ফলাফল ("${e(state.dashSearch)}")</span><button type="button" data-action="clear-dash-search" class="btn btn-light btn-sm">বন্ধ</button></div>
+        ${shops.map(s=>`<button type="button" data-action="open-statement" data-id="${e(s.id)}" class="list-row" style="width:100%;text-align:left"><div><span class="badge badge-indigo">কাস্টমার</span> <strong>${e(s.shopName)}</strong> (${e(s.phone)})</div><strong style="color:${Number(s.due)>0?'#be123c':'#15803d'}">বকেয়া: ${fc(s.due)}</strong></button>`).join('')}
+        ${prods.map(p=>`<button type="button" data-action="edit-product" data-id="${e(p.id)}" class="list-row" style="width:100%;text-align:left"><div><span class="badge badge-green">পণ্য</span> <strong>${e(p.name)}</strong> (${e(p.company)})</div><span>স্টক: <strong>${p.stock}</strong> • ${fc(prodSell(p))}</span></button>`).join('')}
+        ${ords.map(o=>{const s=D.shops.find(x=>x.id===o.shopId);const b=o.saleType==='retail'?(o.retailCustomer||'খুচরা'):(s?s.shopName:'কাস্টমার');return `<button type="button" data-action="open-invoice" data-id="${e(o.id)}" class="list-row" style="width:100%;text-align:left"><div><span class="badge badge-amber">মেমো</span> <strong>${e(o.id)}</strong> — ${e(b)} (${e(o.date)})</div><strong>${fc(o.total)}</strong></button>`;}).join('')}
+        ${srs.map(sr=>`<button type="button" data-action="set-tab" data-tab="sr" class="list-row" style="width:100%;text-align:left"><div><span class="badge badge-blue">এসআর</span> <strong>${e(sr.name)}</strong> (${e(sr.phone)})</div><span class="page-sub">${e(sr.route||'')}</span></button>`).join('')}
+      </div>`;
+    }
+
     function renderDashboard() {
       const D = state.data, tDay = todayStr(), mon = monthPrefix(), yr = yearPrefix(), e = escapeHtml, fc = formatCurrency;
       const sum = (a, f) => a.reduce((s, x) => s + Number(f(x) || 0), 0);
@@ -1861,6 +1886,11 @@
         </div>
         <button type="button" data-action="pdf-all-dues" class="btn btn-glass btn-sm">${ico('printer')} বকেয়া PDF</button>
       </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="dash-search-input" value="${e(state.dashSearch || '')}" placeholder="🔍 ড্যাশবোর্ডে খুঁজুন: দোকানদার, মোবাইল, পণ্য, মেমো নং বা এসআর..." class="input" style="background:#fff;border-color:#cbd5e1" />
+      </div>
+      <div id="dash-search-results">${renderDashSearchResultsHtml()}</div>
 
       ${alerts ? `<div class="dx-alerts">${alerts}</div>` : ''}
 
@@ -2891,6 +2921,7 @@ if (state.lowStockOpen) {
       else if (a === 'pin-back') { state.pinEntry = state.pinEntry.slice(0, -1); render(); }
       else if (a === 'open-low-stock') { state.lowStockOpen = true; render(); }
       else if (a === 'close-low-stock') { state.lowStockOpen = false; render(); }
+      else if (a === 'clear-dash-search') { state.dashSearch = ''; render(); }
       else if (a === 'close-pdf-preview') { state.pdfPreview = null; render(); }
       else if (a === 'pdf-share') { hsSharePdf(); }
       else if (a === 'pdf-download') { const pv = state.pdfPreview; if (pv) smartDownload(pv.blob, pv.filename, '', pv.dataUrl); }
@@ -3567,7 +3598,12 @@ if (state.lowStockOpen) {
 
     document.addEventListener('input', (e) => {
       const id = e.target.id;
-      if (id === 'search-input') {
+      if (id === 'dash-search-input') {
+        state.dashSearch = e.target.value;
+        const c = document.getElementById('dash-search-results');
+        if (c) c.innerHTML = renderDashSearchResultsHtml();
+      }
+      else if (id === 'search-input') {
         state.searchQuery = e.target.value;
         const c = document.getElementById('customer-list-container');
         if (c) c.innerHTML = renderCustomerListHtml();
