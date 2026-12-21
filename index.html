@@ -372,6 +372,238 @@
       body.hs-printing > *:not(#hs-print-root) { display: none !important; }
       body.hs-printing #hs-print-root { display: block !important; width: 100%; background: #fff; color: #000; padding: 12px; }
     }
+  
+    /* === Option 4: Bento Grid & Soft Glass Theme (v55) === */
+    html, body {
+      background:
+        radial-gradient(900px circle at 10% 8%, rgba(99, 102, 241, 0.14), transparent 55%),
+        radial-gradient(800px circle at 92% 12%, rgba(20, 184, 166, 0.13), transparent 52%),
+        radial-gradient(900px circle at 55% 95%, rgba(168, 85, 247, 0.08), transparent 55%),
+        #f2f6fc !important;
+      background-attachment: fixed !important;
+      color: #0f172a !important;
+    }
+
+    .app-shell {
+      flex-direction: column !important;
+      min-height: 100vh;
+    }
+
+    .topbar-mobile {
+      background: rgba(255, 255, 255, 0.86) !important;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      color: #0f172a !important;
+      border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06) !important;
+    }
+    .topbar-mobile button { color: #0f172a !important; }
+
+    .sidebar {
+      background: rgba(255, 255, 255, 0.84) !important;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      color: #334155 !important;
+      border: 1px solid rgba(255, 255, 255, 0.95) !important;
+      box-shadow: 0 10px 30px rgba(30, 41, 59, 0.07) !important;
+    }
+    .sidebar.open {
+      margin: 8px 12px 0;
+      width: calc(100% - 24px) !important;
+      border-radius: 20px;
+    }
+    .brand-box {
+      border-bottom: 1px solid rgba(226, 232, 240, 0.85) !important;
+    }
+    .brand-title {
+      color: #0f172a !important;
+      letter-spacing: -0.2px;
+    }
+    .brand-sub {
+      color: #64748b !important;
+    }
+    .brand-logo {
+      border-radius: 14px !important;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.14) !important;
+      border: 1px solid rgba(226, 232, 240, 0.9) !important;
+    }
+
+    .nav-btn {
+      color: #334155 !important;
+      border-radius: 999px !important;
+      border: 1px solid transparent !important;
+      transition: all 0.18s ease !important;
+    }
+    .nav-btn:hover {
+      background: rgba(99, 102, 241, 0.09) !important;
+      color: #3730a3 !important;
+    }
+    .nav-btn.active {
+      background: linear-gradient(135deg, #4f46e5 0%, #0d9488 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.28) !important;
+      border-color: transparent !important;
+    }
+    .nav-btn.active svg.ico { stroke: #ffffff !important; }
+
+    @media (min-width: 960px) {
+      .app-shell {
+        flex-direction: column !important;
+        padding-bottom: 24px !important;
+      }
+      .sidebar {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        width: calc(100% - 32px) !important;
+        max-width: 1320px !important;
+        min-height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        margin: 14px auto 0 !important;
+        padding: 10px 16px !important;
+        border-radius: 22px !important;
+        position: sticky !important;
+        top: 12px !important;
+        align-self: center !important;
+        z-index: 40 !important;
+        gap: 12px !important;
+      }
+      .sidebar > div {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 14px !important;
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        flex-wrap: wrap !important;
+      }
+      .brand-box {
+        border-bottom: none !important;
+        border-right: 1px solid rgba(226, 232, 240, 0.9) !important;
+        margin-bottom: 0 !important;
+        padding: 2px 14px 2px 2px !important;
+        flex-shrink: 0 !important;
+      }
+      .nav-list {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 4px !important;
+        flex: 1 1 auto !important;
+      }
+      .nav-btn {
+        width: auto !important;
+        padding: 6.5px 11px !important;
+        font-size: 11.8px !important;
+        font-weight: 700 !important;
+        gap: 6px !important;
+        white-space: nowrap !important;
+      }
+      .sidebar > [data-action="lock-app"] {
+        flex-shrink: 0 !important;
+        border-radius: 999px !important;
+        padding: 7px 13px !important;
+        white-space: nowrap !important;
+      }
+      .main-wrap {
+        max-width: 1320px !important;
+        padding: 18px 16px 28px !important;
+        gap: 16px !important;
+      }
+    }
+
+    /* Bento Glass Cards & Surfaces */
+    .card, .ms-kpi, .sr-tile {
+      background: rgba(255, 255, 255, 0.80) !important;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.92) !important;
+      border-radius: 20px !important;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    }
+    .ms-kpi {
+      transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+    }
+    .ms-kpi:hover, .sr-tile:hover {
+      transform: translateY(-2px) !important;
+      box-shadow: 0 12px 32px rgba(79, 70, 229, 0.11) !important;
+      border-color: rgba(165, 180, 252, 0.85) !important;
+    }
+    .ms-kpi-ico {
+      border-radius: 14px !important;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12) !important;
+    }
+    .ms-deliv-head {
+      background: linear-gradient(135deg, #312e81 0%, #0f766e 100%) !important;
+      border-radius: 18px 18px 0 0 !important;
+    }
+
+    .bottom-nav {
+      background: rgba(255, 255, 255, 0.88) !important;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(226, 232, 240, 0.9) !important;
+      box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.06) !important;
+    }
+    .bnav-btn.active {
+      color: #4f46e5 !important;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      border-radius: 12px !important;
+      transition: transform 0.12s ease, box-shadow 0.16s ease, filter 0.16s ease !important;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary, .btn-indigo {
+      background: linear-gradient(135deg, #4f46e5 0%, #0d9488 100%) !important;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.24) !important;
+    }
+    .input, select.input, textarea.input {
+      background: rgba(255, 255, 255, 0.88) !important;
+      border: 1px solid rgba(203, 213, 225, 0.9) !important;
+      border-radius: 12px !important;
+    }
+    .input:focus, select.input:focus, textarea.input:focus {
+      border-color: #6366f1 !important;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16) !important;
+    }
+
+    /* Modals & Tables */
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.38) !important;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .modal-box {
+      border-radius: 22px !important;
+      border: 1px solid rgba(255, 255, 255, 0.9) !important;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.20) !important;
+    }
+    .modal-head {
+      background: linear-gradient(135deg, #312e81 0%, #0f766e 100%) !important;
+    }
+    table th {
+      background: rgba(241, 245, 249, 0.85) !important;
+      color: #334155 !important;
+    }
+    table tr:hover td {
+      background: rgba(99, 102, 241, 0.04);
+    }
+
+    /* Keep Print/PDF strictly pure white & crisp */
+    @media print {
+      html, body { background: #ffffff !important; }
+      body.hs-printing #hs-print-root {
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -2044,6 +2276,62 @@
       return Math.max(0, Math.floor((Date.now() - new Date(oldest).getTime()) / 86400000));
     }
 
+        function renderAllCustomerTableHtml() {
+      const q = String(state.searchQuery || '').toLowerCase().trim();
+      const filt = state.customerListFilter || 'all';
+      const all = Array.isArray(state.data.shops) ? state.data.shops : [];
+      const list = all.filter(s => {
+        if (state.activeRole === 'sr' && state.activeSrId && s.srId !== state.activeSrId) return false;
+        const due = Number(s.due || 0);
+        if (filt === 'due' && due <= 0) return false;
+        if (filt === 'clear' && due > 0) return false;
+        return !q
+          || String(s.shopName || '').toLowerCase().includes(q)
+          || String(s.name || '').toLowerCase().includes(q)
+          || String(s.phone || '').toLowerCase().includes(q)
+          || String(s.address || '').toLowerCase().includes(q)
+          || String(s.group || '').toLowerCase().includes(q)
+          || String(s.id || '').toLowerCase().includes(q);
+      });
+      if (list.length === 0) {
+        return `<p class="empty-state" style="padding:24px">কোনো কাস্টমার পাওয়া যায়নি। নতুন কাস্টমার যোগ করতে “+ নতুন কাস্টমার” বাটনে ক্লিক করুন।</p>`;
+      }
+      const rows = list.map((s, idx) => {
+        const due = Number(s.due || 0);
+        const lim = Number(s.creditLimit || 0);
+        const overLim = lim > 0 && due > lim;
+        return `<tr>
+          <td style="font-weight:700;color:#64748b">${idx + 1}</td>
+          <td style="font-family:monospace;font-size:11.5px;color:#475569">${escapeHtml(s.id || '')}</td>
+          <td><strong>${escapeHtml(s.shopName || s.name || '')}</strong>${overLim ? ` <span class="badge badge-rose">সীমা অতিক্রম</span>` : ''}</td>
+          <td>${escapeHtml(s.name || '—')}</td>
+          <td>${escapeHtml(s.phone || '—')}</td>
+          <td>${escapeHtml(s.address || '—')}</td>
+          <td><span class="badge badge-indigo">${escapeHtml(s.group || 'সব গ্রুপ')}</span></td>
+          <td style="text-align:right"><span class="badge ${due > 0 ? 'badge-rose' : 'badge-green'}">${formatCurrency(due)}</span></td>
+          <td style="text-align:right;white-space:nowrap">
+            <button type="button" data-action="open-statement" data-id="${escapeHtml(String(s.id))}" class="btn btn-light btn-sm">ইতিহাস</button>
+            <button type="button" data-action="edit-shop" data-id="${escapeHtml(String(s.id))}" class="btn btn-light btn-sm">এডিট</button>
+            <button type="button" data-action="delete-shop" data-id="${escapeHtml(String(s.id))}" class="btn btn-rose btn-sm">ডিলিট</button>
+          </td>
+        </tr>`;
+      }).join('');
+      return `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:780px">
+        <thead><tr>
+          <th style="text-align:left;padding:10px 12px">#</th>
+          <th style="text-align:left;padding:10px 12px">আইডি</th>
+          <th style="text-align:left;padding:10px 12px">দোকানের নাম</th>
+          <th style="text-align:left;padding:10px 12px">কাস্টমারের নাম</th>
+          <th style="text-align:left;padding:10px 12px">মোবাইল</th>
+          <th style="text-align:left;padding:10px 12px">ঠিকানা</th>
+          <th style="text-align:left;padding:10px 12px">গ্রুপ</th>
+          <th style="text-align:right;padding:10px 12px">বকেয়া (৳)</th>
+          <th style="text-align:right;padding:10px 12px">অ্যাকশন</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`;
+    }
+
     function renderCustomerListHtml() {
       const q = state.searchQuery.toLowerCase().trim();
       const list = state.data.shops.filter(s => {
@@ -2818,6 +3106,7 @@ if (state.lowStockOpen) {
       const navItems = [
         ['dashboard', '১। ড্যাশবোর্ড', 'home'],
         ['customers', '২। কাস্টমার এন্ট্রি', 'users'],
+        ['customer_list', 'কাস্টমার লিস্ট', 'users'],
         ['memo', '৩। বিক্রয় মেমো ও অর্ডার', 'receipt'],
         ['retail', 'খুচরা বিক্রি (আলাদা)', 'plus'],
         ['returns', 'মাল ফেরত (সেলস রিটার্ন)', 'rotate'],
@@ -2859,7 +3148,42 @@ if (state.lowStockOpen) {
           <input id="search-input" value="${escapeHtml(state.searchQuery)}" placeholder="দোকান বা কাস্টমারের নাম, মোবাইল বা আইডি দিয়ে খুঁজুন..." class="input" />
           <div id="customer-list-container" class="card-flush">${renderCustomerListHtml()}</div>
         `;
-      } else if (state.tab === 'memo') {
+      } else if (state.tab === 'customer_list') {
+        const allShops = Array.isArray(state.data.shops) ? state.data.shops : [];
+        const visibleShops = allShops.filter(s => !(state.activeRole === 'sr' && state.activeSrId && s.srId !== state.activeSrId));
+        const dueCount = visibleShops.filter(s => Number(s.due || 0) > 0).length;
+        const clearCount = visibleShops.length - dueCount;
+        const totalDueAmt = visibleShops.reduce((sum, s) => sum + Math.max(0, Number(s.due || 0)), 0);
+        const curFilt = state.customerListFilter || 'all';
+        body = `
+          <div class="page-header">
+            <div class="page-title-wrap">
+              <button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button>
+              <h2 class="page-title">কাস্টমার লিস্ট (সকল কাস্টমার)</h2>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" data-action="set-tab" data-tab="customers" class="btn btn-green btn-sm">+ নতুন কাস্টমার</button>
+              <button type="button" data-action="pdf-all-customers" class="btn btn-indigo btn-sm">তালিকা PDF</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px">
+            <div class="ms-kpi"><div class="ms-kpi-ico" style="background:linear-gradient(135deg,#4f46e5,#6366f1)">${ico('users')}</div><div><div class="ms-kpi-lbl">মোট কাস্টমার</div><div class="ms-kpi-val">${visibleShops.length} জন</div></div></div>
+            <div class="ms-kpi"><div class="ms-kpi-ico" style="background:linear-gradient(135deg,#e11d48,#f43f5e)">${ico('alert')}</div><div><div class="ms-kpi-lbl">বাকি আছে</div><div class="ms-kpi-val">${dueCount} জন</div></div></div>
+            <div class="ms-kpi"><div class="ms-kpi-ico" style="background:linear-gradient(135deg,#0d9488,#14b8a6)">${ico('check')}</div><div><div class="ms-kpi-lbl">বাকি নেই / ক্লিয়ার</div><div class="ms-kpi-val">${clearCount} জন</div></div></div>
+            <div class="ms-kpi"><div class="ms-kpi-ico" style="background:linear-gradient(135deg,#d97706,#f59e0b)">${ico('wallet')}</div><div><div class="ms-kpi-lbl">মোট বকেয়া</div><div class="ms-kpi-val">${formatCurrency(totalDueAmt)}</div></div></div>
+          </div>
+          <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+            <input id="all-cus-search-input" value="${escapeHtml(state.searchQuery)}" placeholder="দোকান, কাস্টমারের নাম, মোবাইল, ঠিকানা বা আইডি দিয়ে খুঁজুন..." class="input" style="flex:1;min-width:220px" />
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" data-action="set-cus-list-filter" data-val="all" class="btn btn-sm ${curFilt === 'all' ? 'btn-indigo' : 'btn-light'}">সবাই (${visibleShops.length})</button>
+              <button type="button" data-action="set-cus-list-filter" data-val="due" class="btn btn-sm ${curFilt === 'due' ? 'btn-rose' : 'btn-light'}">বাকি আছে (${dueCount})</button>
+              <button type="button" data-action="set-cus-list-filter" data-val="clear" class="btn btn-sm ${curFilt === 'clear' ? 'btn-green' : 'btn-light'}">ক্লিয়ার (${clearCount})</button>
+            </div>
+          </div>
+          <div id="all-customer-table-container" class="card-flush" style="padding:0;overflow:hidden">${renderAllCustomerTableHtml()}</div>
+        `;
+      }
+      else if (state.tab === 'memo') {
         const isR = state.memoType === 'retail';
         const cTotal = state.memoCart.reduce((s, c) => {
           const p = state.data.products.find(x => x.id === c.productId);
@@ -3623,6 +3947,36 @@ if (state.lowStockOpen) {
         updateMemoLivePreview();
       }
       else if (a === 'save-inline-cus') saveCustomerFromForm('inline-customer-form');
+      else if (a === 'set-cus-list-filter') {
+        state.customerListFilter = btn.dataset.val || 'all';
+        render();
+      }
+      else if (a === 'pdf-all-customers') {
+        const all = (Array.isArray(state.data.shops) ? state.data.shops : [])
+          .filter(s => !(state.activeRole === 'sr' && state.activeSrId && s.srId !== state.activeSrId));
+        const totalDue = all.reduce((sum, s) => sum + Math.max(0, Number(s.due || 0)), 0);
+        const dueCount = all.filter(s => Number(s.due || 0) > 0).length;
+        buildPdfAndPreview('hs-all-customers.pdf', {
+          title: 'সকল কাস্টমার তালিকা',
+          sub: `${state.data.settings.businessName || 'HS Enterprise'} • তারিখ: ${todayStr()}`,
+          summary: [
+            ['মোট কাস্টমার', `${all.length} জন`],
+            ['বাকি আছে', `${dueCount} জন`],
+            ['মোট বকেয়া', formatCurrency(totalDue)]
+          ],
+          headers: ['#', 'আইডি', 'দোকান / কাস্টমার', 'মোবাইল', 'ঠিকানা', 'বকেয়া'],
+          rows: all.length === 0
+            ? [['—', '—', 'কোনো কাস্টমার নেই', '—', '—', formatCurrency(0)]]
+            : all.map((s, i) => [
+                String(i + 1),
+                String(s.id || ''),
+                String(s.shopName || s.name || '') + (s.name && s.name !== s.shopName ? ` (${s.name})` : ''),
+                String(s.phone || 'ফোন নেই'),
+                String(s.address || '—'),
+                formatCurrency(s.due || 0)
+              ])
+        });
+      }
       else if (a === 'save-shop-btn') saveCustomerFromForm('crud-shop-form');
       else if (a === 'edit-shop') {
         const sh = state.data.shops.find(x => String(x.id) === String(btn.dataset.id));
@@ -4443,6 +4797,11 @@ if (state.lowStockOpen) {
         const c = document.getElementById('customer-list-container');
         if (c) c.innerHTML = renderCustomerListHtml();
       }
+      else if (id === 'all-cus-search-input') {
+        state.searchQuery = e.target.value;
+        const c = document.getElementById('all-customer-table-container');
+        if (c) c.innerHTML = renderAllCustomerTableHtml();
+      }
       else if (id === 'due-search-input') {
         state.dueSearch = e.target.value;
         const c = document.getElementById('due-list-container');
@@ -4817,6 +5176,24 @@ function hsForcePin() {
 const HS_WEAK_PINS = ['1234', '0000', '1111', '4321', '12345', '123456', '000000', '111111'];
 setInterval(() => { try { if (!state.ownerLocked && !document.getElementById('hs-pinforce') && HS_WEAK_PINS.includes(String(state.data.settings.ownerPin))) hsForcePin(); } catch (_) {} }, 1500);
 </script>
-<script>if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  let _hsReloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (_hsReloading) return;
+    _hsReloading = true;
+    window.location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+      setInterval(() => { reg.update().catch(() => {}); }, 30 * 60 * 1000);
+    }).catch(() => {});
+  });
+}
+</script>
 </body>
 </html>

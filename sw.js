@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hs-dealer-v53';
+const CACHE_NAME = 'hs-dealer-v56';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -21,9 +21,13 @@ self.addEventListener('fetch', e => {
 
   e.respondWith((async () => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2000);
+    const isHtml = e.request.mode === 'navigate' || reqUrl.pathname.endsWith('.html') || reqUrl.pathname.endsWith('/');
+    const timer = setTimeout(() => controller.abort(), isHtml ? 5000 : 2500);
     try {
-      const res = await fetch(e.request, { signal: controller.signal });
+      const res = await fetch(e.request, {
+        signal: controller.signal,
+        cache: isHtml ? 'no-cache' : 'default'
+      });
       clearTimeout(timer);
       if (res && res.status === 200) {
         const clone = res.clone();
