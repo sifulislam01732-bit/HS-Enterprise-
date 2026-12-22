@@ -604,6 +604,262 @@
         border: none !important;
       }
     }
+  
+    /* === v58 Quick Actions Dock & All Modules Hub === */
+    .qa-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    @media (min-width: 960px) {
+      .qa-grid { grid-template-columns: repeat(6, 1fr); gap: 12px; }
+    }
+    .qa-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 8px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.055);
+      font-size: 12.2px;
+      font-weight: 800;
+      color: #0f172a;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      text-align: center;
+      line-height: 1.25;
+    }
+    .qa-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.10);
+    }
+    .qa-ico {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+    }
+    .qa-sky { background: linear-gradient(135deg, rgba(224,242,254,0.92), rgba(240,249,255,0.95)); }
+    .qa-sky .qa-ico { background: linear-gradient(135deg, #0284c7, #0ea5e9); }
+    .qa-teal { background: linear-gradient(135deg, rgba(204,251,241,0.92), rgba(240,253,250,0.95)); }
+    .qa-teal .qa-ico { background: linear-gradient(135deg, #0d9488, #14b8a6); }
+    .qa-indigo { background: linear-gradient(135deg, rgba(224,231,255,0.92), rgba(238,242,255,0.95)); }
+    .qa-indigo .qa-ico { background: linear-gradient(135deg, #4338ca, #6366f1); }
+    .qa-green { background: linear-gradient(135deg, rgba(220,252,231,0.92), rgba(240,253,244,0.95)); }
+    .qa-green .qa-ico { background: linear-gradient(135deg, #059669, #10b981); }
+    .qa-violet { background: linear-gradient(135deg, rgba(237,233,254,0.92), rgba(245,243,255,0.95)); }
+    .qa-violet .qa-ico { background: linear-gradient(135deg, #6d28d9, #8b5cf6); }
+    .qa-amber { background: linear-gradient(135deg, rgba(254,243,199,0.92), rgba(255,251,235,0.95)); }
+    .qa-amber .qa-ico { background: linear-gradient(135deg, #d97706, #f59e0b); }
+
+    .menu-cat-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 960px) {
+      .menu-cat-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    .menu-cat-card {
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.055);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .menu-cat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14.5px;
+      font-weight: 900;
+      color: #0f172a;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+    }
+    .menu-tile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .menu-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 14px 8px;
+      border-radius: 16px;
+      background: rgba(248, 250, 252, 0.92);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      transition: all 0.16s ease;
+      line-height: 1.25;
+    }
+    .menu-tile:hover {
+      background: #ffffff;
+      border-color: #818cf8;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.11);
+    }
+    .menu-tile-ico {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+    .menu-tile-sub {
+      font-size: 10px;
+      font-weight: 600;
+      color: #64748b;
+    }
+  
+    /* === v59 Exact Mockup Match: Airy Bento Soft Glass === */
+    .v59-live-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(220, 252, 231, 0.9); color: #15803d;
+      font-size: 11px; font-weight: 800; border: 1px solid rgba(134, 239, 172, 0.8);
+      white-space: nowrap;
+    }
+    .v59-live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    }
+    .v59-qa-shell {
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+    }
+    .v59-qa-title {
+      font-size: 13.5px; font-weight: 900; color: #0f172a; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .v59-hero-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    @media (min-width: 960px) {
+      .v59-hero-grid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    }
+    .v59-hero-card {
+      text-align: left;
+      padding: 18px 18px 16px;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05);
+      display: flex; flex-direction: column; gap: 10px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .v59-hero-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.09);
+    }
+    .v59-hc-sky { background: linear-gradient(135deg, #ffffff 35%, #e0f2fe 100%); }
+    .v59-hc-mint { background: linear-gradient(135deg, #ffffff 35%, #dcfce7 100%); }
+    .v59-hc-peach { background: linear-gradient(135deg, #ffffff 35%, #ffedd5 100%); }
+    .v59-hc-lav { background: linear-gradient(135deg, #ffffff 35%, #ede9fe 100%); }
+    .v59-hc-top { display: flex; align-items: center; gap: 10px; }
+    .v59-hc-ico {
+      width: 34px; height: 34px; border-radius: 11px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; flex-shrink: 0;
+    }
+    .v59-hc-lbl { font-size: 12.5px; font-weight: 800; color: #334155; }
+    .v59-hc-val { font-size: 24px; font-weight: 900; color: #0f172a; letter-spacing: -0.4px; line-height: 1.15; }
+    .v59-hc-sub { font-size: 11.5px; font-weight: 700; color: #64748b; }
+
+    .v59-split {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 960px) {
+      .v59-split { grid-template-columns: 1.85fr 1fr; align-items: start; }
+    }
+    .v59-panel {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      border-radius: 22px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+    }
+    .v59-panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .v59-panel-title { font-size: 15px; font-weight: 900; color: #0f172a; }
+    .v59-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .v59-tbl th {
+      text-align: left; padding: 10px 10px;
+      background: #f1f5f9 !important; color: #475569 !important;
+      font-weight: 800; font-size: 11.5px;
+    }
+    .v59-tbl th:first-child { border-radius: 10px 0 0 10px; }
+    .v59-tbl th:last-child { border-radius: 0 10px 10px 0; text-align: right; }
+    .v59-tbl td { padding: 11px 10px; border-bottom: 1px solid #f1f5f9; color: #0f172a; }
+    .v59-tbl tr:last-child td { border-bottom: none; }
+    .v59-low-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 10px; border-radius: 12px; background: #f8fafc;
+      margin-bottom: 8px; font-size: 12.5px; gap: 8px;
+    }
+    .v59-low-row:last-child { margin-bottom: 0; }
+    .v59-more-details > summary {
+      list-style: none; cursor: pointer;
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid rgba(203, 213, 225, 0.85);
+      border-radius: 16px; padding: 12px 16px;
+      font-weight: 800; font-size: 13px; color: #334155;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    .v59-more-details > summary::-webkit-details-marker { display: none; }
+    .v59-more-details[open] > summary { margin-bottom: 12px; color: #312e81; border-color: #a5b4fc; }
+
+    .ms-welcome {
+      background: rgba(255, 255, 255, 0.86) !important;
+      color: #0f172a !important;
+      border: 1px solid rgba(255, 255, 255, 0.96) !important;
+      border-radius: 22px !important;
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05) !important;
+    }
+    .ms-welcome .btn-glass {
+      background: #f1f5f9 !important;
+      color: #0f172a !important;
+      border: 1px solid #e2e8f0 !important;
+    }
+    .v59-prog-track {
+      height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 8px;
+    }
+    .v59-prog-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #10b981);
+    }
   </style>
 </head>
 <body>
@@ -2612,6 +2868,101 @@
       </div>
       <div id="dash-search-results">${renderDashSearchResultsHtml()}</div>
 
+      <div class="v59-qa-shell">
+        <div class="v59-qa-title">
+          <span>দ্রুত কাজ (Quick Actions)</span>
+          <span class="v59-live-pill"><span class="v59-live-dot"></span>Live Sync</span>
+        </div>
+        <div class="qa-grid">
+          <button type="button" data-action="set-tab" data-tab="memo" class="qa-tile qa-sky"><span class="qa-ico">${icoLg('receipt')}</span><span>নতুন মেমো</span></button>
+          <button type="button" data-action="set-tab" data-tab="customers" class="qa-tile qa-teal"><span class="qa-ico">${icoLg('plus')}</span><span>কাস্টমার যোগ</span></button>
+          <button type="button" data-action="set-tab" data-tab="collection" class="qa-tile qa-green"><span class="qa-ico">${icoLg('card')}</span><span>টাকা আদায়</span></button>
+          <button type="button" data-action="set-tab" data-tab="products" class="qa-tile qa-violet"><span class="qa-ico">${icoLg('package')}</span><span>স্টক এন্ট্রি</span></button>
+          <button type="button" data-action="set-tab" data-tab="customer_list" class="qa-tile qa-indigo"><span class="qa-ico">${icoLg('users')}</span><span>কাস্টমার লিস্ট</span></button>
+          <button type="button" data-action="set-tab" data-tab="dues" class="qa-tile qa-amber"><span class="qa-ico">${icoLg('alert')}</span><span>বকেয়া রিপোর্ট</span></button>
+        </div>
+      </div>
+
+      <div class="v59-hero-grid">
+        <button type="button" data-action="set-tab" data-tab="memo" class="v59-hero-card v59-hc-sky">
+          <div class="v59-hc-top"><span class="v59-hc-ico" style="background:linear-gradient(135deg,#0284c7,#38bdf8)">${ico('receipt')}</span><span class="v59-hc-lbl">আজকের বিক্রি</span></div>
+          <div class="v59-hc-val">${fc(sum(dayO, o => o.total))}</div>
+          <div class="v59-hc-sub">মোট ${dayO.length}টি মেমো • মাসিক: ${fc(sum(monO, o => o.total))}</div>
+        </button>
+        <button type="button" data-action="set-tab" data-tab="collection" class="v59-hero-card v59-hc-mint">
+          <div class="v59-hc-top"><span class="v59-hc-ico" style="background:linear-gradient(135deg,#059669,#34d399)">${ico('card')}</span><span class="v59-hc-lbl">আজকের আদায়</span></div>
+          <div class="v59-hc-val">${fc(colIn(tDay))}</div>
+          <div class="v59-hc-sub">নগদ হাতে: ${fc(bc.cashHand)}</div>
+        </button>
+        <button type="button" data-action="set-tab" data-tab="dues" class="v59-hero-card v59-hc-peach">
+          <div class="v59-hc-top"><span class="v59-hc-ico" style="background:linear-gradient(135deg,#ea580c,#fb923c)">${ico('alert')}</span><span class="v59-hc-lbl">মোট বকেয়া</span></div>
+          <div class="v59-hc-val">${fc(totalDue)}</div>
+          <div class="v59-hc-sub">${D.shops.filter(s => Number(s.due||0) > 0).length}টি দোকানে বাকি</div>
+        </button>
+        <button type="button" data-action="set-tab" data-tab="delivery" class="v59-hero-card v59-hc-lav">
+          <div class="v59-hc-top"><span class="v59-hc-ico" style="background:linear-gradient(135deg,#7c3aed,#a78bfa)">${ico('truck')}</span><span class="v59-hc-lbl">ডেলিভারি / অর্ডার</span></div>
+          <div class="v59-hc-val">${readyOrders.length} টি</div>
+          <div class="v59-hc-sub">${pendOrds}টি অপেক্ষমাণ • ${D.products.length} পণ্য</div>
+        </button>
+      </div>
+
+      <div class="v59-split">
+        <div class="v59-panel">
+          <div class="v59-panel-head">
+            <span class="v59-panel-title">সাম্প্রতিক অর্ডার ও মেমো</span>
+            <button type="button" data-action="set-tab" data-tab="memo" class="btn btn-light btn-sm">সব দেখুন ›</button>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="v59-tbl">
+              <thead><tr><th>মেমো নং</th><th>কাস্টমার / দোকান</th><th>আইটেম</th><th>মোট টাকা</th><th>অবস্থা</th></tr></thead>
+              <tbody>
+                ${readyOrders.length === 0
+                  ? '<tr><td colspan="5" class="empty-state" style="padding:18px;text-align:center">এখনো কোনো অর্ডার নেই—উপরের “নতুন মেমো” বাটনে ক্লিক করে শুরু করুন।</td></tr>'
+                  : readyOrders.map(o => {
+                      const dAmt = Math.max(0, Number(o.total || 0) - Number(o.paid || 0));
+                      const stBadge = dAmt <= 0 ? '<span class="badge badge-green">পরিশোধ</span>' : (Number(o.paid || 0) > 0 ? '<span class="badge badge-amber">আংশিক বাকি</span>' : '<span class="badge badge-rose">বাকি</span>');
+                      return `<tr>
+                        <td style="font-weight:800;color:#334155">#${e(String(o.id || '').slice(-6))}</td>
+                        <td><strong>${e(o.shopName || 'খুচরা কাস্টমার')}</strong></td>
+                        <td>${(o.items || []).length} আইটেম</td>
+                        <td style="font-weight:800">${fc(o.total || 0)}</td>
+                        <td style="text-align:right">${stBadge}</td>
+                      </tr>`;
+                    }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="v59-panel">
+            <div class="v59-panel-head">
+              <span class="v59-panel-title">লো-স্টক অ্যালার্ট</span>
+              <button type="button" data-action="open-low-stock" class="btn btn-light btn-sm">${lowStock}টি</button>
+            </div>
+            ${(() => {
+              const lows = D.products.filter(p => Number(p.stock) <= Number(p.minStock || 10)).slice(0, 4);
+              if (lows.length === 0) return '<p style="font-size:12.5px;color:#64748b">সব পণ্যের স্টক স্বাভাবিক আছে।</p>';
+              return lows.map(p => `<div class="v59-low-row"><span style="font-weight:700">${e(p.name)}</span><span class="badge badge-rose">${Number(p.stock||0)} বাকি</span></div>`).join('');
+            })()}
+          </div>
+
+          <div class="v59-panel">
+            <div class="v59-panel-head">
+              <span class="v59-panel-title">মোট স্টক ও ব্যাংক সারসংক্ষেপ</span>
+            </div>
+            <div style="font-size:12.5px;color:#475569;display:flex;justify-content:space-between;margin-bottom:4px"><span>মোট স্টক মূল্য</span><strong style="color:#0f172a">${fc(st.buyVal)}</strong></div>
+            <div style="font-size:12.5px;color:#475569;display:flex;justify-content:space-between;margin-bottom:4px"><span>ব্যাংক ব্যালেন্স</span><strong style="color:#0f172a">${fc(bc.bankSum)}</strong></div>
+            <div style="font-size:12.5px;color:#475569;display:flex;justify-content:space-between"><span>মাসিক আদায় অনুপাত</span><strong style="color:#059669">${(() => { const ms = sum(monO, o => o.total); return ms > 0 ? Math.min(100, Math.round(colIn(mon) / ms * 100)) : 0; })()}%</strong></div>
+            <div class="v59-prog-track"><div class="v59-prog-fill" style="width:${(() => { const ms = sum(monO, o => o.total); return ms > 0 ? Math.min(100, Math.round(colIn(mon) / ms * 100)) : 0; })()}%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <details class="v59-more-details">
+        <summary><span>আরও বিস্তারিত হিসাব, ডেলিভারি সামারি ও ১৬টি কার্ড দেখুন</span><span>▾</span></summary>
+
+
       ${alerts ? `<div class="dx-alerts">${alerts}</div>` : ''}
 
       <div class="ms-kpi-grid">
@@ -2688,7 +3039,9 @@
 
       <div class="card-flush"><div class="card-head">গ্রুপভিত্তিক হিসাব (এই মাস)</div><div class="table-wrap"><table class="dx-tbl"><thead><tr><th>গ্রুপ</th><th class="n">বিক্রি</th><th class="n">আদায়</th><th class="n">স্টক মূল্য</th><th class="n">কোম্পানির দেনা</th></tr></thead><tbody>${groupRows}</tbody></table></div></div>
       ${srRows ? `<div class="card"><div class="dx-ct">এসআর পারফরম্যান্স (এই মাস)</div>${srRows}</div>` : ''}
-    `;
+    
+      </details>
+`;
     }
 
     function renderCompanyScreen(companyName, title) {
@@ -3132,32 +3485,69 @@ if (state.lowStockOpen) {
       }
 
       const navItems = [
-        ['dashboard', '১। ড্যাশবোর্ড', 'home'],
-        ['customers', '২। কাস্টমার এন্ট্রি', 'users'],
+        ['dashboard', 'ড্যাশবোর্ড', 'home'],
+        ['memo', 'নতুন মেমো', 'receipt'],
         ['customer_list', 'কাস্টমার লিস্ট', 'users'],
-        ['memo', '৩। বিক্রয় মেমো ও অর্ডার', 'receipt'],
-        ['retail', 'খুচরা বিক্রি (আলাদা)', 'plus'],
-        ['returns', 'মাল ফেরত (সেলস রিটার্ন)', 'rotate'],
-        ['collection', '৪। টাকা আদায়', 'card'],
-        ['dues', '৫। বকেয়া হিসাব', 'alert'],
-        ['products', 'পণ্য ও স্টক (৪ গ্রুপ)', 'package'],
-        ['mep', '৬। এমইপি গ্রুপ', 'zap'],
-        ['walton_l', '৭। ওয়ালটন লাইটিং', 'bulb'],
-        ['walton_s', '৮। ওয়ালটন সুইচ-সকেট', 'plug'],
-        ['other', '৯। কোম্পানি ক্রয় ও খরচ', 'package'],
-        ['sr', '১০। এসআর ও কমিশন', 'users'],
-        ['sms', '১১। এসএমএস ইতিহাস', 'msg'],
-        ['reports', '১২। দৈনিক/মাসিক/বার্ষিক', 'chart'],
-        ['pricelist', 'রেট লিস্ট ও ফাইল আপলোড', 'book'],
-        ['warranty', 'ওয়ারেন্টি রিপ্লেসমেন্ট', 'shield'],
-        ['bank', 'ব্যাংক ও নগদ টাকা', 'wallet'],
-        ['delivery', 'ডেলিভারি ও চালান', 'truck'],
-        ['cashtally', 'ক্যাশ নোট কাউন্টার', 'wallet'],
-        ['settings', 'সেটিংস ও ব্যাকআপ', 'settings']
+        ['collection', 'টাকা আদায়', 'card'],
+        ['dues', 'বকেয়া', 'alert'],
+        ['products', 'পণ্য ও স্টক', 'package'],
+        ['all_menu', 'সব মেনু', 'menu']
       ];
 
       let body = '';
       if (state.tab === 'dashboard') body = renderDashboard();
+      else if (state.tab === 'all_menu') {
+        const mTile = (tab, title, sub, ic, bg) => `<button type="button" data-action="set-tab" data-tab="${tab}" class="menu-tile"><span class="menu-tile-ico" style="background:${bg}">${ico(ic)}</span><span>${title}</span><span class="menu-tile-sub">${sub}</span></button>`;
+        body = `
+          <div class="page-header">
+            <div class="page-title-wrap">
+              <button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button>
+              <h2 class="page-title">সব মেনু ও মডিউল</h2>
+            </div>
+            <button type="button" data-action="set-tab" data-tab="dashboard" class="btn btn-indigo btn-sm">${ico('home')} ড্যাশবোর্ড</button>
+          </div>
+          <div class="qa-grid">
+            <button type="button" data-action="set-tab" data-tab="memo" class="qa-tile qa-sky"><span class="qa-ico">${icoLg('receipt')}</span><span>নতুন মেমো</span></button>
+            <button type="button" data-action="set-tab" data-tab="customers" class="qa-tile qa-teal"><span class="qa-ico">${icoLg('plus')}</span><span>কাস্টমার যোগ</span></button>
+            <button type="button" data-action="set-tab" data-tab="customer_list" class="qa-tile qa-indigo"><span class="qa-ico">${icoLg('users')}</span><span>কাস্টমার লিস্ট</span></button>
+            <button type="button" data-action="set-tab" data-tab="collection" class="qa-tile qa-green"><span class="qa-ico">${icoLg('card')}</span><span>টাকা আদায়</span></button>
+            <button type="button" data-action="set-tab" data-tab="products" class="qa-tile qa-violet"><span class="qa-ico">${icoLg('package')}</span><span>পণ্য ও স্টক</span></button>
+            <button type="button" data-action="set-tab" data-tab="dues" class="qa-tile qa-amber"><span class="qa-ico">${icoLg('alert')}</span><span>বকেয়া হিসাব</span></button>
+          </div>
+          <div class="menu-cat-grid">
+            <div class="menu-cat-card">
+              <div class="menu-cat-head"><span>বিক্রি ও ডেলিভারি</span><span class="badge badge-indigo">৪টি অপশন</span></div>
+              <div class="menu-tile-grid">
+                ${mTile('retail', 'খুচরা বিক্রি', 'আলাদা খুচরা বিল', 'plus', 'linear-gradient(135deg,#0284c7,#38bdf8)')}
+                ${mTile('returns', 'মাল ফেরত', 'সেলস ও পার্চেজ রিটার্ন', 'rotate', 'linear-gradient(135deg,#e11d48,#fb7185)')}
+                ${mTile('delivery', 'ডেলিভারি ও চালান', 'গাড়ি ও চালান হিসাব', 'truck', 'linear-gradient(135deg,#0d9488,#2dd4bf)')}
+                ${mTile('warranty', 'ওয়ারেন্টি', 'রিপ্লেসমেন্ট ক্লেইম', 'shield', 'linear-gradient(135deg,#4f46e5,#818cf8)')}
+              </div>
+            </div>
+            <div class="menu-cat-card">
+              <div class="menu-cat-head"><span>৪ গ্রুপ ও পণ্য</span><span class="badge badge-indigo">৫টি অপশন</span></div>
+              <div class="menu-tile-grid">
+                ${mTile('mep', 'এমইপি গ্রুপ', 'MEP পণ্য ও হিসাব', 'zap', 'linear-gradient(135deg,#d97706,#fbbf24)')}
+                ${mTile('walton_l', 'ওয়ালটন লাইটিং', 'বাল্ব ও প্যানেল লাইট', 'bulb', 'linear-gradient(135deg,#0284c7,#60a5fa)')}
+                ${mTile('walton_s', 'ওয়ালটন সুইচ-সকেট', 'সুইচ ও অ্যাক্সেসরিজ', 'plug', 'linear-gradient(135deg,#7c3aed,#a78bfa)')}
+                ${mTile('other', 'কোম্পানি ক্রয় ও খরচ', 'সাপ্লায়ার ও খরচ', 'package', 'linear-gradient(135deg,#0f766e,#14b8a6)')}
+                ${mTile('pricelist', 'রেট লিস্ট', 'দরপত্র ও ফাইল আপলোড', 'book', 'linear-gradient(135deg,#334155,#64748b)')}
+              </div>
+            </div>
+            <div class="menu-cat-card">
+              <div class="menu-cat-head"><span>হিসাব, SR ও রিপোর্ট</span><span class="badge badge-indigo">৬টি অপশন</span></div>
+              <div class="menu-tile-grid">
+                ${mTile('bank', 'ব্যাংক ও নগদ', 'ব্যাংক ও ক্যাশ লেজার', 'wallet', 'linear-gradient(135deg,#059669,#34d399)')}
+                ${mTile('cashtally', 'ক্যাশ নোট কাউন্টার', 'নোট গণনা ও মিল', 'wallet', 'linear-gradient(135deg,#0891b2,#22d3ee)')}
+                ${mTile('sr', 'এসআর ও কমিশন', 'SR অর্ডার ও লক্ষ্য', 'users', 'linear-gradient(135deg,#4338ca,#6366f1)')}
+                ${mTile('sms', 'এসএমএস ইতিহাস', 'কাস্টমার SMS লগ', 'msg', 'linear-gradient(135deg,#9333ea,#c084fc)')}
+                ${mTile('reports', 'রিপোর্ট', 'দৈনিক/মাসিক/বার্ষিক', 'chart', 'linear-gradient(135deg,#ea580c,#fb923c)')}
+                ${mTile('settings', 'সেটিংস ও ব্যাকআপ', 'ক্লাউড, পিন ও ব্যাকআপ', 'settings', 'linear-gradient(135deg,#475569,#94a3b8)')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
       else if (state.tab === 'customers') {
         body = `
           <div class="page-header"><div class="page-title-wrap"><button type="button" data-action="go-back" class="back-btn">${ico('back')} ফিরে যান</button><h2 class="page-title">২। কাস্টমার এন্ট্রি ও তালিকা</h2></div><button type="button" data-action="pdf-all-dues" class="btn btn-rose btn-sm">বকেয়া তালিকা PDF</button></div>
@@ -3894,7 +4284,7 @@ if (state.lowStockOpen) {
           </aside>
           <main class="main-wrap">${body}</main>
           <nav class="bottom-nav no-print">
-            ${[['dashboard','হোম','home'],['memo','বিক্রয়','receipt'],['returns','ফেরত','rotate'],['collection','আদায়','card'],['settings','ব্যাকআপ','settings']].map(([id,lbl,ic])=>`<button data-action="set-tab" data-tab="${id}" class="bnav-btn ${state.tab===id?'active':''}">${ico(ic)}<span>${lbl}</span></button>`).join('')}
+            ${[['dashboard','হোম','home'],['memo','মেমো','receipt'],['customer_list','কাস্টমার','users'],['collection','আদায়','card'],['all_menu','সব মেনু','menu']].map(([id,lbl,ic])=>`<button data-action="set-tab" data-tab="${id}" class="bnav-btn ${state.tab===id?'active':''}">${ico(ic)}<span>${lbl}</span></button>`).join('')}
           </nav>
         </div>
         ${renderModals()}
