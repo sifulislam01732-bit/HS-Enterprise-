@@ -1317,6 +1317,95 @@
     }
 
     
+    
+    // === v64 Supabase Auth (JWT Session + Auto-Refresh) ===
+    const SB_SESSION_KEY = 'hs_sb_session_v1';
+    function getSbSession() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SB_SESSION_KEY) || 'null');
+        return (s && s.access_token) ? s : null;
+      } catch (_) { return null; }
+    }
+    function setSbSession(s) {
+      try {
+        if (s && s.access_token) localStorage.setItem(SB_SESSION_KEY, JSON.stringify(s));
+        else localStorage.removeItem(SB_SESSION_KEY);
+      } catch (_) {}
+    }
+    async function sbRefreshSession(sess) {
+      if (!sess || !sess.refresh_token) return null;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: sess.refresh_token })
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data && data.access_token) {
+          const next = {
+            access_token: data.access_token,
+            refresh_token: data.refresh_token || sess.refresh_token,
+            expires_at: Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
+            email: (data.user && data.user.email) || sess.email || ''
+          };
+          setSbSession(next);
+          return next;
+        }
+      } catch (_) {}
+      return null;
+    }
+    async function getSbHeaders(extra = {}) {
+      let sess = getSbSession();
+      if (sess && sess.expires_at && sess.expires_at - 60 < Math.floor(Date.now() / 1000)) {
+        const refreshed = await sbRefreshSession(sess);
+        if (refreshed) sess = refreshed;
+      }
+      const token = (sess && sess.access_token) ? sess.access_token : SUPABASE_KEY;
+      return {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        ...extra
+      };
+    }
+    async function sbSignIn(email, password) {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: String(email || '').trim(), password: String(password || '') })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        throw new Error(data.error_description || data.msg || 'ইমেইল বা পাসওয়ার্ড ভুল!');
+      }
+      const sess = {
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || '',
+        expires_at: Math.floor(Date.now() / 1000) + Number(data.expires_in || 3600),
+        email: (data.user && data.user.email) || String(email || '').trim()
+      };
+      setSbSession(sess);
+      return sess;
+    }
+    function renderSbAuthBoxHtml() {
+      const sess = getSbSession();
+      if (sess) {
+        return `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(220,252,231,0.75);border:1px solid rgba(134,239,172,0.9)">
+          <span style="font-size:12.5px;font-weight:800;color:#14532d">🔒 সুরক্ষিত লগইন চালু: ${escapeHtml(sess.email || 'Authenticated User')}</span>
+          <button type="button" data-action="sb-auth-logout" class="btn btn-rose btn-sm">লগআউট</button>
+        </div>`;
+      }
+      return `<div style="padding:10px 12px;border-radius:12px;background:rgba(255,247,237,0.9);border:1px solid #fed7aa;display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:12px;font-weight:800;color:#9a3412">🔐 ক্লাউড সিকিউরিটি লগইন (Supabase Auth)</div>
+        <div class="form-grid-2">
+          <input id="sb-login-email" type="email" placeholder="আপনার ইমেইল দিন" class="input" />
+          <input id="sb-login-pass" type="password" placeholder="পাসওয়ার্ড দিন" class="input" />
+        </div>
+        <button type="button" data-action="sb-auth-login" class="btn btn-indigo btn-sm">ক্লাউড লগইন করুন</button>
+      </div>`;
+    }
+    
     // === v62 Professional Supabase PostgreSQL Integration ===
     const SUPABASE_URL = 'https://flovpsazxfyarqnghdqq.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_MK5TMbvALaSFqRNsrLPhsw_u7VLGPLu';
@@ -1328,7 +1417,7 @@
 
     async function sbFetchState() {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_app_state?id=eq.main&select=data,updated_at`, {
-        headers: SB_HEADERS,
+        headers: await getSbHeaders(),
         cache: 'no-store'
       });
       if (!res.ok) throw new Error('SB GET ' + res.status);
@@ -1359,7 +1448,7 @@
         if (shops.length > 0) {
           await fetch(`${SUPABASE_URL}/rest/v1/customers?on_conflict=id`, {
             method: 'POST',
-            headers: { ...SB_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            headers: await getSbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
             body: JSON.stringify(shops)
           });
         }
@@ -1380,7 +1469,7 @@
         if (prods.length > 0) {
           await fetch(`${SUPABASE_URL}/rest/v1/products?on_conflict=id`, {
             method: 'POST',
-            headers: { ...SB_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            headers: await getSbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
             body: JSON.stringify(prods)
           });
         }
@@ -1398,7 +1487,7 @@
         if (!forceReason && cCount === 0 && pCount === 0 && oCount === 0) return;
         const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_backup_history`, {
           method: 'POST',
-          headers: { ...SB_HEADERS, 'Prefer': 'return=minimal' },
+          headers: await getSbHeaders({ 'Prefer': 'return=minimal' }),
           body: JSON.stringify({
             backup_date: today,
             reason: forceReason || 'auto-daily',
@@ -1435,7 +1524,7 @@
       merged.settings.updatedAt = ts;
       const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_app_state?on_conflict=id`, {
         method: 'POST',
-        headers: { ...SB_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        headers: await getSbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
         body: JSON.stringify({
           id: 'main',
           data: merged,
@@ -1472,7 +1561,7 @@
     
     async function sbFetchBackupList() {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_backup_history?select=backup_id,backup_date,reason,customer_count,product_count,order_count,created_at&order=backup_id.desc&limit=15`, {
-        headers: SB_HEADERS,
+        headers: await getSbHeaders(),
         cache: 'no-store'
       });
       if (!res.ok) throw new Error('SB list ' + res.status);
@@ -1484,7 +1573,7 @@
       showToast('ব্যাকআপ লোড হচ্ছে...', 'info');
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_backup_history?backup_id=eq.${encodeURIComponent(backupId)}&select=data,backup_date,customer_count,product_count,order_count`, {
-          headers: SB_HEADERS,
+          headers: await getSbHeaders(),
           cache: 'no-store'
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -4698,6 +4787,22 @@ if (state.lowStockOpen) {
         updateMemoLivePreview();
       }
       else if (a === 'save-inline-cus') saveCustomerFromForm('inline-customer-form');
+      else if (a === 'sb-auth-login') {
+        const em = (document.getElementById('sb-login-email') || {}).value || '';
+        const pw = (document.getElementById('sb-login-pass') || {}).value || '';
+        if (!em.trim() || !pw) { showToast('ইমেইল ও পাসওয়ার্ড দিন!', 'error'); return; }
+        showToast('লগইন যাচাই হচ্ছে...', 'info');
+        sbSignIn(em, pw).then(s => {
+          showToast(`সফলভাবে লগইন হয়েছে ✓ (${s.email})`);
+          render();
+          autoPullFromCloud();
+        }).catch(err => showToast(err.message || 'লগইন ব্যর্থ হয়েছে', 'error'));
+      }
+      else if (a === 'sb-auth-logout') {
+        setSbSession(null);
+        showToast('ক্লাউড লগআউট সম্পন্ন হয়েছে');
+        render();
+      }
       else if (a === 'sb-save-backup-now') {
         if (!navigator.onLine) { showToast('ইন্টারনেট চালু করুন!', 'error'); return; }
         showToast('Supabase-এ নিরাপদ ব্যাকআপ সেভ হচ্ছে...', 'info');

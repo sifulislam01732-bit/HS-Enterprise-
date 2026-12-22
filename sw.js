@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hs-dealer-v63';
+const CACHE_NAME = 'hs-dealer-v64';
 const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
