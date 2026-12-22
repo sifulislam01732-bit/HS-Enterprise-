@@ -1034,6 +1034,8 @@
         return;
       }
       if (!silent) showToast(target === 'cloud' ? 'Firebase-এ সিঙ্ক হচ্ছে...' : 'Google Drive-এ ব্যাকআপ পাঠানো হচ্ছে...', 'info');
+      state.data.settings = state.data.settings || {};
+      if (!state.data.settings.updatedAt) state.data.settings.updatedAt = Date.now();
       const payload = JSON.stringify(state.data);
       let cloudOk = false, driveOk = false, cloudErr = '';
 
@@ -1133,9 +1135,11 @@
     let autoSyncTimer = null;
     let isAutoPulling = false;
     function persistAndSync() {
+      state.data.settings = state.data.settings || {};
+      state.data.settings.updatedAt = Date.now();
       saveData(state.data);
       clearTimeout(autoSyncTimer);
-      autoSyncTimer = setTimeout(() => { pushToCloud(true, 'both'); }, 1200);
+      autoSyncTimer = setTimeout(() => { pushToCloud(true, 'both'); }, 900);
     }
 
     async function autoPullFromCloud() {
@@ -1152,22 +1156,46 @@
         if (!r || typeof r !== 'object') return;
         const remoteOrders = Array.isArray(r.orders) ? r.orders : [];
         const remotePCols = Array.isArray(r.pendingCollections) ? r.pendingCollections : [];
-        const localOrdIds = new Set((state.data.orders || []).map(o => o.id));
-        const localPColIds = new Set((state.data.pendingCollections || []).map(c => c.id));
-        const newOrders = remoteOrders.filter(o => o && o.id && !localOrdIds.has(o.id));
-        const newPCols = remotePCols.filter(c => c && c.id && !localPColIds.has(c.id));
+        const remoteShops = Array.isArray(r.shops) ? r.shops : [];
+        const remoteProds = Array.isArray(r.products) ? r.products : [];
+        const remoteCols = Array.isArray(r.collections) ? r.collections : [];
+        const remoteUpdated = Number((r.settings && r.settings.updatedAt) || 0);
+        const localUpdated = Number((state.data.settings && state.data.settings.updatedAt) || 0);
 
         const localEmpty = state.data.shops.length === 0 && state.data.products.length === 0 && state.data.orders.length === 0;
-        if (localEmpty && (Array.isArray(r.shops) || Array.isArray(r.products) || remoteOrders.length > 0)) {
+        const remoteHasData = remoteShops.length > 0 || remoteProds.length > 0 || remoteOrders.length > 0 || remoteCols.length > 0;
+        const cloudIsNewer = remoteUpdated > 0 && remoteUpdated > localUpdated;
+        const legacyNewItems = remoteUpdated === 0 && localUpdated === 0 && (
+          remoteShops.length > (state.data.shops || []).length ||
+          remoteProds.length > (state.data.products || []).length ||
+          remoteCols.length > (state.data.collections || []).length
+        );
+
+        if ((localEmpty && remoteHasData) || cloudIsNewer || legacyNewItems) {
+          const keepSyncUrl = state.data.settings.syncDbUrl;
+          const keepDriveUrl = state.data.settings.gdriveWebhookUrl;
+          const keepPin = state.data.settings.ownerPin;
           state.data = normalizeData({
             ...r,
-            settings: { ...(r.settings || {}), syncDbUrl: state.data.settings.syncDbUrl, gdriveWebhookUrl: state.data.settings.gdriveWebhookUrl, lastCloudSync: new Date().toLocaleString('bn-BD') }
+            settings: {
+              ...(r.settings || {}),
+              syncDbUrl: keepSyncUrl || (r.settings && r.settings.syncDbUrl) || '',
+              gdriveWebhookUrl: keepDriveUrl || (r.settings && r.settings.gdriveWebhookUrl) || '',
+              ownerPin: keepPin || (r.settings && r.settings.ownerPin) || '1234',
+              updatedAt: remoteUpdated || Date.now(),
+              lastCloudSync: new Date().toLocaleString('bn-BD')
+            }
           });
           saveData(state.data);
+          if (!localEmpty) showToast('🔄 অন্য ডিভাইসের নতুন আপডেট অটো-সিঙ্ক হয়েছে!', 'info');
           render();
           return;
         }
 
+        const localOrdIds = new Set((state.data.orders || []).map(o => o.id));
+        const localPColIds = new Set((state.data.pendingCollections || []).map(c => c.id));
+        const newOrders = remoteOrders.filter(o => o && o.id && !localOrdIds.has(o.id));
+        const newPCols = remotePCols.filter(c => c && c.id && !localPColIds.has(c.id));
         if (newOrders.length > 0 || newPCols.length > 0) {
           if (newOrders.length > 0) state.data.orders = [...newOrders, ...(state.data.orders || [])];
           if (newPCols.length > 0) state.data.pendingCollections = [...newPCols, ...(state.data.pendingCollections || [])];
@@ -1176,7 +1204,7 @@
           const msgParts = [];
           if (newOrders.length > 0) msgParts.push(`${newOrders.length}টি নতুন অর্ডার`);
           if (newPCols.length > 0) msgParts.push(`${newPCols.length}টি নতুন আদায়`);
-          showToast(`🔔 এসআর থেকে ${msgParts.join(' ও ')} অটো-সিঙ্ক হয়েছে!`, 'info');
+          showToast(`🔔 নতুন ${msgParts.join(' ও ')} অটো-সিঙ্ক হয়েছে!`, 'info');
           render();
         }
       } catch (_) {
