@@ -1267,6 +1267,208 @@
       try { return window.self !== window.top; } catch (_) { return true; }
     }
 
+        function mergeArraysById(localArr, remoteArr) {
+      const map = new Map();
+      const la = Array.isArray(localArr) ? localArr : [];
+      const ra = Array.isArray(remoteArr) ? remoteArr : [];
+      ra.forEach(item => {
+        if (item && item.id != null) map.set(String(item.id), item);
+      });
+      la.forEach(item => {
+        if (item && item.id != null) {
+          const k = String(item.id);
+          if (!map.has(k)) map.set(k, item);
+          else map.set(k, item);
+        }
+      });
+      return Array.from(map.values());
+    }
+
+    function safeMergeAppData(localData, remoteData) {
+      const merged = normalizeData({
+        ...remoteData,
+        ...localData,
+        shops: mergeArraysById(localData.shops, remoteData.shops),
+        products: mergeArraysById(localData.products, remoteData.products),
+        orders: mergeArraysById(localData.orders, remoteData.orders),
+        collections: mergeArraysById(localData.collections, remoteData.collections),
+        pendingCollections: mergeArraysById(localData.pendingCollections, remoteData.pendingCollections),
+        purchases: mergeArraysById(localData.purchases, remoteData.purchases),
+        expenses: mergeArraysById(localData.expenses, remoteData.expenses),
+        returns: mergeArraysById(localData.returns, remoteData.returns),
+        purchaseReturns: mergeArraysById(localData.purchaseReturns, remoteData.purchaseReturns),
+        supplierPayments: mergeArraysById(localData.supplierPayments, remoteData.supplierPayments),
+        warranties: mergeArraysById(localData.warranties, remoteData.warranties),
+        srs: mergeArraysById(localData.srs, remoteData.srs),
+        banks: mergeArraysById(localData.banks, remoteData.banks),
+        bankTx: mergeArraysById(localData.bankTx, remoteData.bankTx),
+        cheques: mergeArraysById(localData.cheques, remoteData.cheques),
+        deliveries: mergeArraysById(localData.deliveries, remoteData.deliveries),
+        settings: {
+          ...(remoteData.settings || {}),
+          ...(localData.settings || {}),
+          syncDbUrl: (localData.settings && localData.settings.syncDbUrl) || (remoteData.settings && remoteData.settings.syncDbUrl) || '',
+          gdriveWebhookUrl: (localData.settings && localData.settings.gdriveWebhookUrl) || (remoteData.settings && remoteData.settings.gdriveWebhookUrl) || '',
+          ownerPin: (localData.settings && localData.settings.ownerPin) || (remoteData.settings && remoteData.settings.ownerPin) || '1234',
+          updatedAt: Math.max(Number((localData.settings && localData.settings.updatedAt) || 0), Number((remoteData.settings && remoteData.settings.updatedAt) || 0), Date.now())
+        }
+      });
+      return merged;
+    }
+
+    
+    // === v62 Professional Supabase PostgreSQL Integration ===
+    const SUPABASE_URL = 'https://flovpsazxfyarqnghdqq.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_MK5TMbvALaSFqRNsrLPhsw_u7VLGPLu';
+    const SB_HEADERS = {
+      'apikey': SUPABASE_KEY,
+      'Authorization': 'Bearer ' + SUPABASE_KEY,
+      'Content-Type': 'application/json'
+    };
+
+    async function sbFetchState() {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_app_state?id=eq.main&select=data,updated_at`, {
+        headers: SB_HEADERS,
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error('SB GET ' + res.status);
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length > 0 && rows[0].data) {
+        return { data: rows[0].data, updatedAt: Number(rows[0].updated_at || 0) };
+      }
+      return null;
+    }
+
+    async function sbPushRows(data) {
+      try {
+        const shops = (Array.isArray(data.shops) ? data.shops : []).filter(s => s && s.id).map(s => ({
+          id: String(s.id),
+          shop_name: String(s.shopName || s.name || 'দোকান'),
+          name: String(s.name || ''),
+          phone: String(s.phone || ''),
+          address: String(s.address || ''),
+          group_name: String(s.group || 'সব গ্রুপ'),
+          credit_limit: Number(s.creditLimit || 0),
+          due: Number(s.due || 0),
+          old_due: Number(s.oldDue || 0),
+          new_due: Number(s.newDue || 0),
+          sr_id: String(s.srId || ''),
+          promise_date: String(s.promiseDate || ''),
+          updated_at: Date.now()
+        }));
+        if (shops.length > 0) {
+          await fetch(`${SUPABASE_URL}/rest/v1/customers?on_conflict=id`, {
+            method: 'POST',
+            headers: { ...SB_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify(shops)
+          });
+        }
+        const prods = (Array.isArray(data.products) ? data.products : []).filter(p => p && p.id).map(p => ({
+          id: String(p.id),
+          sku: String(p.sku || ''),
+          company: String(p.company || 'অন্যান্য'),
+          sub_category: String(p.subCategory || ''),
+          other_detail: String(p.otherDetail || ''),
+          name: String(p.name || ''),
+          buy_price: Number(p.buyPrice || p.costPrice || 0),
+          sell_price: Number(p.sellPrice || p.price || 0),
+          mrp: Number(p.mrp || 0),
+          stock: Number(p.stock || 0),
+          min_stock: Number(p.minStock || 10),
+          updated_at: Date.now()
+        }));
+        if (prods.length > 0) {
+          await fetch(`${SUPABASE_URL}/rest/v1/products?on_conflict=id`, {
+            method: 'POST',
+            headers: { ...SB_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify(prods)
+          });
+        }
+      } catch (_) {}
+    }
+
+    async function sbMaybeDailyBackup(data, forceReason = null) {
+      try {
+        const today = todayStr();
+        const key = 'hs_sb_daily_bkp_date';
+        if (!forceReason && localStorage.getItem(key) === today) return;
+        const cCount = Array.isArray(data.shops) ? data.shops.length : 0;
+        const pCount = Array.isArray(data.products) ? data.products.length : 0;
+        const oCount = Array.isArray(data.orders) ? data.orders.length : 0;
+        if (!forceReason && cCount === 0 && pCount === 0 && oCount === 0) return;
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_backup_history`, {
+          method: 'POST',
+          headers: { ...SB_HEADERS, 'Prefer': 'return=minimal' },
+          body: JSON.stringify({
+            backup_date: today,
+            reason: forceReason || 'auto-daily',
+            customer_count: cCount,
+            product_count: pCount,
+            order_count: oCount,
+            data: data
+          })
+        });
+        if (res.ok) {
+          try { localStorage.setItem(key, today); } catch (_) {}
+        }
+      } catch (_) {}
+    }
+
+    async function sbPushState(data, silent = true) {
+      let merged = data;
+      try {
+        const remote = await sbFetchState();
+        if (remote && remote.data && typeof remote.data === 'object') {
+          const rShops = Array.isArray(remote.data.shops) ? remote.data.shops.length : 0;
+          const lShops = Array.isArray(data.shops) ? data.shops.length : 0;
+          const rOrds = Array.isArray(remote.data.orders) ? remote.data.orders.length : 0;
+          const lOrds = Array.isArray(data.orders) ? data.orders.length : 0;
+          if (silent && (lShops < rShops || lOrds < rOrds || remote.updatedAt > Number((data.settings && data.settings.updatedAt) || 0))) {
+            merged = safeMergeAppData(data, remote.data);
+            state.data = merged;
+            saveData(state.data);
+          }
+        }
+      } catch (_) {}
+      merged.settings = merged.settings || {};
+      const ts = Math.max(Number(merged.settings.updatedAt || 0), Date.now());
+      merged.settings.updatedAt = ts;
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_app_state?on_conflict=id`, {
+        method: 'POST',
+        headers: { ...SB_HEADERS, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          id: 'main',
+          data: merged,
+          updated_at: ts,
+          device_note: navigator.userAgent.slice(0, 60)
+        })
+      });
+      if (!res.ok) throw new Error('SB PUT ' + res.status);
+      sbPushRows(merged);
+      sbMaybeDailyBackup(merged);
+      return true;
+    }
+
+    async function sbPullIntoApp() {
+      const remote = await sbFetchState();
+      if (!remote || !remote.data || typeof remote.data !== 'object') return false;
+      const r = remote.data;
+      const remoteUpdated = Number(remote.updatedAt || (r.settings && r.settings.updatedAt) || 0);
+      const localUpdated = Number((state.data.settings && state.data.settings.updatedAt) || 0);
+      const localEmpty = (state.data.shops || []).length === 0 && (state.data.products || []).length === 0 && (state.data.orders || []).length === 0;
+      const remoteHasData = (Array.isArray(r.shops) && r.shops.length > 0) || (Array.isArray(r.products) && r.products.length > 0) || (Array.isArray(r.orders) && r.orders.length > 0);
+      if ((localEmpty && remoteHasData) || (remoteUpdated > localUpdated)) {
+        state.data = safeMergeAppData(r, state.data);
+        state.data.settings.updatedAt = remoteUpdated || Date.now();
+        state.data.settings.lastCloudSync = new Date().toLocaleString('bn-BD');
+        saveData(state.data);
+        if (!localEmpty) showToast('🔄 Supabase থেকে নতুন আপডেট অটো-সিঙ্ক হয়েছে!', 'info');
+        render();
+        return true;
+      }
+      return false;
+    }
+    
     async function pushToCloud(silent = false, target = 'both') {
       if (!silent) syncUnsavedSettingsUrls();
       const url = getFirebaseEndpoint();
@@ -1294,10 +1496,39 @@
       if (!state.data.settings.updatedAt) state.data.settings.updatedAt = Date.now();
       const payload = JSON.stringify(state.data);
       let cloudOk = false, driveOk = false, cloudErr = '';
+      if (typeof sbPushState === 'function' && (target === 'both' || target === 'cloud')) {
+        try {
+          await sbPushState(state.data, silent);
+          state.data.settings.lastCloudSync = new Date().toLocaleString('bn-BD');
+          cloudOk = true;
+        } catch (err) {
+          cloudErr = (err && err.message) ? err.message : 'Supabase';
+        }
+      }
 
       if (url && (target === 'both' || target === 'cloud')) {
         try {
-          const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload });
+          // Anti-overwrite shield: never let an empty or stale device wipe cloud customers/orders!
+          let finalBodyObj = state.data;
+          try {
+            const checkRes = await fetch(url, { cache: 'no-store' });
+            if (checkRes.ok) {
+              const remoteObj = await checkRes.json();
+              if (remoteObj && typeof remoteObj === 'object') {
+                const rShops = Array.isArray(remoteObj.shops) ? remoteObj.shops.length : 0;
+                const lShops = Array.isArray(state.data.shops) ? state.data.shops.length : 0;
+                const rOrds = Array.isArray(remoteObj.orders) ? remoteObj.orders.length : 0;
+                const lOrds = Array.isArray(state.data.orders) ? state.data.orders.length : 0;
+                if (silent && (lShops < rShops || lOrds < rOrds)) {
+                  // Safe non-destructive union merge so no customer or order disappears!
+                  finalBodyObj = safeMergeAppData(state.data, remoteObj);
+                  state.data = finalBodyObj;
+                  saveData(state.data);
+                }
+              }
+            }
+          } catch (_) {}
+          const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(finalBodyObj) });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           state.data.settings.lastCloudSync = new Date().toLocaleString('bn-BD');
           cloudOk = true;
@@ -1401,11 +1632,16 @@
     async function autoPullFromCloud() {
       if (isAutoPulling || !navigator.onLine || state.pendingSync) return;
       const url = getFirebaseEndpoint();
-      if (!url) return;
       const activeTag = document.activeElement ? document.activeElement.tagName : '';
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) return;
       isAutoPulling = true;
       try {
+        if (typeof sbPullIntoApp === 'function') {
+          try {
+            const sbSynced = await sbPullIntoApp();
+            if (sbSynced) return;
+          } catch (_) {}
+        }
         const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) return;
         const r = await res.json();
@@ -1428,22 +1664,10 @@
         );
 
         if ((localEmpty && remoteHasData) || cloudIsNewer || legacyNewItems) {
-          const keepSyncUrl = state.data.settings.syncDbUrl;
-          const keepDriveUrl = state.data.settings.gdriveWebhookUrl;
-          const keepPin = state.data.settings.ownerPin;
-          state.data = normalizeData({
-            ...r,
-            settings: {
-              ...(r.settings || {}),
-              syncDbUrl: keepSyncUrl || (r.settings && r.settings.syncDbUrl) || '',
-              gdriveWebhookUrl: keepDriveUrl || (r.settings && r.settings.gdriveWebhookUrl) || '',
-              ownerPin: keepPin || (r.settings && r.settings.ownerPin) || '1234',
-              updatedAt: remoteUpdated || Date.now(),
-              lastCloudSync: new Date().toLocaleString('bn-BD')
-            }
-          });
+          state.data = safeMergeAppData(r, state.data);
+          state.data.settings.lastCloudSync = new Date().toLocaleString('bn-BD');
           saveData(state.data);
-          if (!localEmpty) showToast('🔄 অন্য ডিভাইসের নতুন আপডেট অটো-সিঙ্ক হয়েছে!', 'info');
+          if (!localEmpty) showToast('🔄 অন্য ডিভাইসের নতুন আপডেট নিরাপদভাবে মার্জ হয়েছে!', 'info');
           render();
           return;
         }
@@ -2664,6 +2888,43 @@
           </div>
         </div>`;
       }).join('');
+    }
+
+        function getProductIconHtml(p) {
+      const s = (String((p && p.name) || '') + ' ' + String((p && p.subCategory) || '') + ' ' + String((p && p.company) || '')).toLowerCase();
+      let bg = '#eef2ff', fg = '#4f46e5', svg = '';
+      if (/fan|ফ্যান|ceiling|সিলিং|table fan|exhaust/.test(s)) {
+        bg = '#ecfeff'; fg = '#0891b2';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="3"/><path d="M16 13C16 7 22 6 22 10s-4 4-6 3Z"/><path d="M19 16c6 0 7 6 3 6s-4-4-3-6Z"/><path d="M13 17c-5 3-9-1-6-4s5 1 6 4Z"/></svg>';
+      } else if (/cable|wire|তার|কেবল|coil|কয়েল|twin|core|flexible/.test(s)) {
+        bg = '#fef2f2'; fg = '#dc2626';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="5"/><path d="M23 22l4 4"/></svg>';
+      } else if (/breaker|mcb|rccb|mccb|ব্রেকার|dp|sp|tp/.test(s)) {
+        bg = '#f1f5f9'; fg = '#334155';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="7" y="4" width="18" height="24" rx="3"/><rect x="11" y="11" width="10" height="10" rx="1.5"/><path d="M11 16h10"/><circle cx="16" cy="7.5" r="1" fill="currentColor"/><circle cx="16" cy="24.5" r="1" fill="currentColor"/></svg>';
+      } else if (/socket|সকেট|multi|মাল্টি|plug|প্লাগ|holder|হোল্ডার/.test(s)) {
+        bg = '#eef2ff'; fg = '#4338ca';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="4"/><circle cx="16" cy="12" r="1.5" fill="currentColor"/><circle cx="11.5" cy="19.5" r="1.5" fill="currentColor"/><circle cx="20.5" cy="19.5" r="1.5" fill="currentColor"/></svg>';
+      } else if (/switch|সুইচ|gang|গ্যাং|dimmer|রেগুলেটর|regulator/.test(s)) {
+        bg = '#f0fdf4'; fg = '#0f766e';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="4"/><rect x="10" y="9" width="5" height="14" rx="1"/><rect x="17" y="9" width="5" height="14" rx="1"/><path d="M12.5 13v2M19.5 17v2"/></svg>';
+      } else if (/tape|টেপ|pvc tape/.test(s)) {
+        bg = '#f8fafc'; fg = '#0f172a';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="16" cy="16" r="9"/><circle cx="16" cy="16" r="4"/><path d="M22 23h5"/></svg>';
+      } else if (/panel|প্যানেল|tube|টিউব|batten|ব্যাটেন|flood|ফ্লাড|downlight/.test(s)) {
+        bg = '#e0f2fe'; fg = '#0284c7';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="10" width="24" height="12" rx="3"/><rect x="8" y="13" width="16" height="6" rx="1.5" fill="rgba(56,189,248,0.28)"/></svg>';
+      } else if (/bulb|বাল্ব|led|লাইট|light|lamp|ল্যাম্প/.test(s)) {
+        bg = '#fef9c3'; fg = '#ca8a04';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22h8M13 26h6M16 4a8 8 0 0 0-5 14.2c1 1 1.5 2 1.5 3.3h7c0-1.3.5-2.3 1.5-3.3A8 8 0 0 0 16 4Z" fill="rgba(250,204,21,0.22)"/></svg>';
+      } else if (/pipe|পাইপ|conduit|board|বোর্ড|db box|box|বক্স/.test(s)) {
+        bg = '#f3e8ff'; fg = '#7c3aed';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="6" width="20" height="20" rx="3"/><path d="M6 12h20M12 12v14M20 12v14"/></svg>';
+      } else {
+        bg = '#eef2ff'; fg = '#4f46e5';
+        svg = '<svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M16 4l11 6v12l-11 6-11-6V10l11-6Z"/><path d="M5 10l11 6 11-6M16 16v12"/></svg>';
+      }
+      return `<span style="width:42px;height:42px;border-radius:12px;background:${bg};color:${fg};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid rgba(15,23,42,0.06)">${svg}</span>`;
     }
 
     function renderProductListHtml() {
