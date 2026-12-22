@@ -1469,6 +1469,67 @@
       return false;
     }
     
+    
+    async function sbFetchBackupList() {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_backup_history?select=backup_id,backup_date,reason,customer_count,product_count,order_count,created_at&order=backup_id.desc&limit=15`, {
+        headers: SB_HEADERS,
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error('SB list ' + res.status);
+      return await res.json();
+    }
+
+    async function sbRestoreById(backupId) {
+      if (!backupId) return;
+      showToast('ব্যাকআপ লোড হচ্ছে...', 'info');
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/hs_backup_history?backup_id=eq.${encodeURIComponent(backupId)}&select=data,backup_date,customer_count,product_count,order_count`, {
+          headers: SB_HEADERS,
+          cache: 'no-store'
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length || !rows[0].data) {
+          showToast('ব্যাকআপ ডেটা পাওয়া যায়নি!', 'error');
+          return;
+        }
+        createSnapshot('রিস্টোরের আগে অটো-ব্যাকআপ', state.data);
+        const restored = normalizeData(rows[0].data);
+        restored.settings.syncDbUrl = state.data.settings.syncDbUrl || restored.settings.syncDbUrl || '';
+        restored.settings.gdriveWebhookUrl = state.data.settings.gdriveWebhookUrl || restored.settings.gdriveWebhookUrl || '';
+        restored.settings.ownerPin = state.data.settings.ownerPin || restored.settings.ownerPin || '1234';
+        restored.settings.updatedAt = Date.now();
+        state.data = restored;
+        saveData(state.data);
+        addAudit(`Supabase ব্যাকআপ রিস্টোর: #${backupId} (${rows[0].backup_date || ''})`);
+        showToast(`ব্যাকআপ রিস্টোর হয়েছে ✓ (${rows[0].customer_count || 0} কাস্টমার, ${rows[0].product_count || 0} পণ্য, ${rows[0].order_count || 0} মেমো)`);
+        render();
+      } catch (err) {
+        showToast('রিস্টোর ব্যর্থ হয়েছে—ইন্টারনেট চেক করুন', 'error');
+      }
+    }
+
+    function renderSbBackupListHtml() {
+      const list = Array.isArray(state.sbBackups) ? state.sbBackups : null;
+      if (list === null) {
+        return `<p class="page-sub">ব্যাকআপ তালিকা দেখতে উপরের <strong>“ব্যাকআপ তালিকা দেখুন”</strong> বাটনে ক্লিক করুন।</p>`;
+      }
+      if (list.length === 0) {
+        return `<p class="page-sub">এখনো কোনো Supabase ব্যাকআপ নেই—<strong>“এখনই ব্যাকআপ নিন”</strong> বাটনে চাপুন।</p>`;
+      }
+      return list.map(b => {
+        const dt = b.created_at ? new Date(b.created_at).toLocaleString('bn-BD') : (b.backup_date || '');
+        const reasonLbl = b.reason === 'auto-daily' ? 'দৈনিক অটো' : (b.reason === 'manual' ? 'ম্যানুয়াল' : (b.reason || 'ব্যাকআপ'));
+        return `<div class="list-row" style="background:rgba(248,250,252,0.9);border-radius:12px;border:1px solid #e2e8f0">
+          <div>
+            <strong>${escapeHtml(b.backup_date || '')}</strong> <span class="badge badge-indigo">${escapeHtml(reasonLbl)}</span>
+            <div class="page-sub">${escapeHtml(dt)} • ${Number(b.customer_count||0)} কাস্টমার • ${Number(b.product_count||0)} পণ্য • ${Number(b.order_count||0)} মেমো</div>
+          </div>
+          <button type="button" data-action="sb-restore-backup" data-id="${escapeHtml(String(b.backup_id))}" class="btn btn-amber btn-sm">রিস্টোর করুন</button>
+        </div>`;
+      }).join('');
+    }
+    
     async function pushToCloud(silent = false, target = 'both') {
       if (!silent) syncUnsavedSettingsUrls();
       const url = getFirebaseEndpoint();
@@ -4512,6 +4573,17 @@ if (state.lowStockOpen) {
               <button type="button" data-action="send-owner-daily-sms" class="btn btn-indigo">ওনার ডেইলি SMS রিপোর্ট</button>
             </div>
           </form>
+                    <div class="card" style="display:flex;flex-direction:column;gap:10px;border:1px solid rgba(16,185,129,0.35)">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <strong>🛡️ Supabase ক্লাউড ব্যাকআপ হিস্ট্রি ও ১-ক্লিক রিস্টোর</strong>
+              <span class="v59-live-pill"><span class="v59-live-dot"></span>PostgreSQL সংযুক্ত</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" data-action="sb-save-backup-now" class="btn btn-green btn-sm">এখনই ব্যাকআপ নিন</button>
+              <button type="button" data-action="sb-load-backups" class="btn btn-indigo btn-sm">ব্যাকআপ তালিকা দেখুন</button>
+            </div>
+            <div id="sb-backup-list-box" style="display:flex;flex-direction:column;gap:8px">${renderSbBackupListHtml()}</div>
+          </div>
           <div class="card" style="display:flex;flex-direction:column;gap:10px">
             <strong>ফোন স্টোরেজ, এক্সেল ও গুগল ড্রাইভ ব্যাকআপ</strong>
             <div class="grid-3"><button data-action="export-json" class="btn btn-dark">ব্যাকআপ ডাউনলোড</button><button data-action="share-gdrive" class="btn btn-blue">গুগল ড্রাইভে পাঠান</button><button data-action="export-csv" class="btn btn-green">এক্সেল রিপোর্ট</button></div>
@@ -4626,6 +4698,32 @@ if (state.lowStockOpen) {
         updateMemoLivePreview();
       }
       else if (a === 'save-inline-cus') saveCustomerFromForm('inline-customer-form');
+      else if (a === 'sb-save-backup-now') {
+        if (!navigator.onLine) { showToast('ইন্টারনেট চালু করুন!', 'error'); return; }
+        showToast('Supabase-এ নিরাপদ ব্যাকআপ সেভ হচ্ছে...', 'info');
+        sbMaybeDailyBackup(state.data, 'manual').then(async () => {
+          showToast('নতুন স্থায়ী ব্যাকআপ সেভ হয়েছে ✓');
+          try { state.sbBackups = await sbFetchBackupList(); } catch (_) {}
+          const box = document.getElementById('sb-backup-list-box');
+          if (box) box.innerHTML = renderSbBackupListHtml();
+        }).catch(() => showToast('ব্যাকআপ সেভ ব্যর্থ হয়েছে', 'error'));
+      }
+      else if (a === 'sb-load-backups') {
+        if (!navigator.onLine) { showToast('ইন্টারনেট চালু করুন!', 'error'); return; }
+        showToast('ব্যাকআপ তালিকা আনা হচ্ছে...', 'info');
+        sbFetchBackupList().then(rows => {
+          state.sbBackups = Array.isArray(rows) ? rows : [];
+          const box = document.getElementById('sb-backup-list-box');
+          if (box) box.innerHTML = renderSbBackupListHtml();
+          showToast(`${state.sbBackups.length}টি ক্লাউড ব্যাকআপ পাওয়া গেছে ✓`);
+        }).catch(() => showToast('ব্যাকআপ তালিকা আনা যায়নি', 'error'));
+      }
+      else if (a === 'sb-restore-backup') {
+        const bid = btn.dataset.id;
+        if (!bid) return;
+        sbRestoreById(bid);
+      }
+
       else if (a === 'set-cus-list-filter') {
         state.customerListFilter = btn.dataset.val || 'all';
         render();
